@@ -160,7 +160,7 @@
 - новые документы являются проектной спецификацией, а не доказательством реализованных функций;
 - создан минимальный Node.js API-каркас с `/health/live` и `/health/ready`;
 - добавлены PostgreSQL pool, SQL migration runner, начальная схема и HTTP-тесты;
-- Telegram Mini App подключён к auth/company API и раздаётся тем же Node.js сервером; реальный Telegram bot, bot token, backend deployment и прямое подключение Node.js к PostgreSQL ещё не настроены.
+- Telegram Mini App подключён к auth/company API и раздаётся тем же Node.js сервером; код Telegram bot и webhook добавлен; реальный bot token, HTTPS deployment, настройка BotFather и прямое подключение Node.js к PostgreSQL ещё не настроены.
 
 
 ## Уточнение целевого клиента (приоритет над ранними формулировками)
@@ -176,9 +176,11 @@ Freight Tycoon изначально строится как Telegram-игра с
 - [x] Добавлены POST /api/companies и GET /api/company; создание компании и запись роли owner выполняются одной транзакцией.
 - [x] Bot token добавлен в .env.example как пустая переменная; реальный секрет не хранится в репозитории.
 - [x] Применить миграцию 002 к Supabase; таблица auth_sessions создана, RLS включён.
-- [ ] Добавить TELEGRAM_BOT_TOKEN и DATABASE_URL в секреты backend-хостинга.
-- [ ] Подключить Telegram bot и кнопку запуска Mini App.
+- [ ] Добавить TELEGRAM_BOT_TOKEN, TELEGRAM_MINI_APP_URL, TELEGRAM_WEBHOOK_URL, TELEGRAM_WEBHOOK_SECRET и DATABASE_URL в секреты backend-хостинга.
+- [x] Добавить Telegram bot service: /start, /help, inline-кнопка запуска Mini App, menu button и защищённый webhook.
+- [ ] Настроить токен/URL бота через BotFather и проверить реальный запуск Mini App.
 - [x] Подключить экран первичного создания компании к POST /api/companies.
+- [x] Добавить Telegram webhook с проверкой X-Telegram-Bot-Api-Secret-Token.
 - [ ] Проверить вход из реального Telegram-клиента и восстановление сессии.
 
 До настройки секретов и реального Telegram-клиента авторизация считается реализованной в коде, но не подтверждённой в production.
