@@ -11,7 +11,7 @@ A multiplayer logistics business simulator designed to run inside Telegram. The 
 ## Current implementation status
 
 ### Browser prototype
-The original responsive dashboard remains available as a local single-player prototype:
+The original responsive dashboard at `index.html` remains available as a local single-player prototype:
 - company dashboard and sample freight contracts;
 - starter truck and driver;
 - local day-by-day simulation;
@@ -30,7 +30,7 @@ The repository includes:
 - endpoints: `POST /api/auth/telegram`, `GET /api/me`, `POST /api/auth/logout`, `POST /api/companies`, `GET /api/company`;
 - health endpoints: `GET /health/live`, `GET /health/ready`.
 
-Supabase PostgreSQL project is provisioned. Migrations 001 and 002 are applied. The Node.js process has not yet been connected to the live database because `DATABASE_URL` is not configured in a backend runtime.
+Supabase PostgreSQL project is provisioned. Migrations 001 and 002 are applied. The Node.js process has not yet been connected to the live database because `DATABASE_URL` is not configured in a backend runtime. The new Mini App is served by the same Node.js origin at `/`.
 
 ## Local development
 
@@ -56,6 +56,6 @@ GitHub Actions runs these checks on pushes and pull requests.
 
 ## Important limitations
 
-Telegram authentication is implemented and tested in CI, but real Telegram login still requires a BotFather token and a deployed backend connected to PostgreSQL. The Telegram Bot itself, Mini App launch button, the Telegram Bot launch flow and Mini App UI, server-side gameplay, live market and hybrid-time worker are still pending. Company creation/retrieval endpoints are implemented, but the client onboarding screen is not yet connected.
+Telegram authentication is implemented and tested in CI, but real Telegram login still requires a BotFather token and a deployed backend connected to PostgreSQL. The Telegram Bot itself and its launch button, real Telegram login, server-side gameplay, live market and hybrid-time worker are still pending. The Mini App client and company onboarding screen are implemented and connected to the API, but production credentials and hosting are not configured.
 
-The Mini App and API should initially be served from the same HTTPS origin so the HttpOnly session cookie works without a broad CORS policy. GitHub Pages can host static files only; it cannot run the Node.js API or PostgreSQL.
+The Node.js server serves the Mini App and API from the same origin so the HttpOnly session cookie works without a broad CORS policy. Configure that origin with HTTPS before connecting it to BotFather. GitHub Pages can host static files only; it cannot run the Node.js API or PostgreSQL.
