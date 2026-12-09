@@ -3,14 +3,21 @@ import { access } from 'node:fs/promises';
 const required = [
   'index.html',
   'styles.css',
+  'miniapp.html',
+  'miniapp.css',
   'src/app.js',
   'src/game.js',
+  'src/miniapp.js',
   'manifest.webmanifest',
   'sw.js',
   'server/app.js',
+  'server/auth.js',
+  'server/company.js',
+  'server/telegram.js',
   'server/index.js',
   'server/migrate.js',
-  'migrations/001_initial_schema.sql'
+  'migrations/001_initial_schema.sql',
+  'migrations/002_telegram_auth.sql'
 ];
 
 for (const file of required) await access(new URL(`../${file}`, import.meta.url));
