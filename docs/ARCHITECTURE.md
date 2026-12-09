@@ -306,3 +306,16 @@ Telegram — не дополнительный канал авторизации
 - TELEGRAM_BOT_TOKEN задаётся только в окружении backend; пример переменной находится в .env.example без реального секрета.
 
 Текущая реализация — основа авторизации. Реальный вход ещё требует настройки bot token и DATABASE_URL в окружении развёрнутого backend, а также запуска Mini App из Telegram.
+
+
+## 17. Первая версия Telegram Mini App
+
+- Production entry page: `miniapp.html`; Node.js сервер отдаёт её по `/` и `/miniapp.html`.
+- Клиентские ресурсы: `miniapp.css` и `src/miniapp.js`.
+- В head подключён официальный Telegram Web Apps script. Клиент вызывает `Telegram.WebApp.ready()` и `expand()`, отправляет только исходный `Telegram.WebApp.initData` на backend и не использует `initDataUnsafe` для авторизации.
+- При наличии действующей cookie-сессии профиль восстанавливается через `GET /api/me`. Если компании ещё нет, Mini App показывает форму и создаёт её через `POST /api/companies`; затем получает карточку через `GET /api/company`.
+- Все отображаемые данные игрока/компании вставляются через textContent; API и статический клиент находятся на одном origin, отдельная широкая CORS-политика не нужна.
+- Статические маршруты заданы явным allowlist: `/`, `/miniapp.html`, `/miniapp.css`, `/src/miniapp.js`. Произвольные файлы сервера не раздаются.
+- Старый `index.html` остаётся отдельным локальным одиночным прототипом; production entrypoint — Mini App.
+
+Реальный запуск ещё не подтверждён: требуются HTTPS deployment, DATABASE_URL и TELEGRAM_BOT_TOKEN в backend secrets, а также настройка Mini App URL через BotFather.
