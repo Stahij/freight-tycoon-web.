@@ -2,6 +2,12 @@
 
 Browser-first responsive prototype for desktop and mobile browsers. It uses plain HTML, CSS and JavaScript with no runtime dependencies.
 
+## Project documents
+- [Game Design](docs/GAME_DESIGN.md) — game vision, market, company structure, gameplay loop and hybrid time model.
+- [Architecture](docs/ARCHITECTURE.md) — backend, PostgreSQL, domain modules, API, economy and world processing.
+- [Roadmap](docs/ROADMAP.md) — implementation stages and acceptance criteria.
+- [Technical audit](docs/technical-audit.md) — risks identified in the original specification.
+
 ## Prototype features
 - Responsive company dashboard.
 - Sample freight contracts with route distance, deadlines, payouts and estimated variable costs.
@@ -23,10 +29,8 @@ This is a playable technical prototype, not the complete game from the original 
 - `src/app.js`: UI rendering and interactions.
 - `styles.css`: responsive interface.
 - `tests/game.test.js`: unit and invariant tests.
-- `docs/technical-audit.md`: risks identified in the original specification.
 
 GitHub Actions workflows check JavaScript syntax and run tests. A separate workflow is prepared to publish the site through GitHub Pages.
-
 
 ## Online playtest
 After the GitHub Pages workflow completes successfully, open: https://stahij.github.io/freight-tycoon-web./
