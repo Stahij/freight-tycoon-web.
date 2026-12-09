@@ -202,3 +202,34 @@ test('company creation rejects unauthenticated requests', async () => {
     assert.deepEqual(await response.json(), { error: 'unauthorized' });
   });
 });
+
+
+test('root serves the Telegram Mini App from the same origin as the API', async () => {
+  await withServer({}, async (baseUrl) => {
+    const response = await fetch(baseUrl + '/');
+    const html = await response.text();
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('content-type'), /text\/html/);
+    assert.match(html, /telegram-web-app\.js/);
+    assert.match(html, /src\/miniapp\.js/);
+    assert.match(response.headers.get('content-security-policy'), /https:\/\/telegram\.org/);
+  });
+});
+
+test('Mini App assets are served from an explicit allowlist', async () => {
+  await withServer({}, async (baseUrl) => {
+    const css = await fetch(baseUrl + '/miniapp.css');
+    assert.equal(css.status, 200);
+    assert.match(css.headers.get('content-type'), /text\/css/);
+
+    const js = await fetch(baseUrl + '/src/miniapp.js');
+    const source = await js.text();
+    assert.equal(js.status, 200);
+    assert.match(source, /Telegram\.WebApp/);
+    assert.match(source, /\/api\/auth\/telegram/);
+
+    const unknown = await fetch(baseUrl + '/src/secret.js');
+    assert.equal(unknown.status, 404);
+    assert.deepEqual(await unknown.json(), { error: 'not_found' });
+  });
+});
