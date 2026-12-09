@@ -298,3 +298,28 @@ test('Telegram webhook requires the configured secret header', async () => {
     assert.equal(handled, 1);
   });
 });
+
+
+test('Telegram bot configures menu button and webhook with HTTPS URLs', async () => {
+  const calls = [];
+  const bot = createTelegramBotService({
+    token: '123456789:UNIT_TEST_TOKEN',
+    miniAppUrl: 'https://freight.example.com/',
+    fetchImpl: async (url, options) => {
+      calls.push({ url, body: JSON.parse(options.body) });
+      return new Response(JSON.stringify({ ok: true, result: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+
+  await bot.configureMenuButton();
+  await bot.setWebhook('https://freight.example.com/api/telegram/webhook', 'secret_123');
+  assert.match(calls[0].url, /setChatMenuButton$/);
+  assert.equal(calls[0].body.menu_button.web_app.url, 'https://freight.example.com/');
+  assert.match(calls[1].url, /setWebhook$/);
+  assert.equal(calls[1].body.url, 'https://freight.example.com/api/telegram/webhook');
+  assert.equal(calls[1].body.secret_token, 'secret_123');
+  assert.deepEqual(calls[1].body.allowed_updates, ['message']);
+});
