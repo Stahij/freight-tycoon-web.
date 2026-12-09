@@ -51,7 +51,8 @@ World Processor (серверное игровое время)
 ### MVP
 
 - **Клиент:** Telegram Mini App на основе существующего responsive HTML/CSS/JavaScript прототипа; Telegram Web Apps SDK используется для интеграции с Telegram. Локальная симуляция остаётся прототипом.
-- **Бот:** Telegram Bot API для запуска Mini App, команд и уведомлений.\n- **Backend:** Node.js (ES modules, JavaScript на первом этапе), единый HTTPS API.
+- **Бот:** Telegram Bot API для запуска Mini App, команд и уведомлений.
+- **Backend:** Node.js (ES modules, JavaScript на первом этапе), единый HTTPS API.
 - **HTTP API:** встроенный модуль Node.js `node:http` для первого небольшого REST-контура; Fastify можно рассмотреть позже, если появится реальная потребность в плагинах/схемах/сложной маршрутизации.
 - **База данных:** PostgreSQL через официальный по факту используемый драйвер сообщества `pg` (node-postgres).
 - **Конфигурация:** `dotenv` для локального `.env`; секреты не коммитить.
