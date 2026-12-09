@@ -47,3 +47,102 @@ test('unknown API paths return JSON 404', async () => {
     assert.deepEqual(await response.json(), { error: 'not_found' });
   });
 });
+
+
+import { createHmac } from 'node:crypto';
+import { verifyTelegramInitData, TelegramAuthError } from '../server/telegram.js';
+
+const telegramTestToken = '123456789:TEST_TOKEN_FOR_UNIT_TESTS_ONLY';
+const telegramTestNow = 1_800_000_000_000;
+
+function makeTelegramInitData(authDate = Math.floor(telegramTestNow / 1000)) {
+  const fields = {
+    auth_date: String(authDate),
+    user: JSON.stringify({ id: 123456789, first_name: 'Test', username: 'test_player' })
+  };
+  const checkString = Object.entries(fields)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, value]) => key + '=' + value)
+    .join('\n');
+  const secret = createHmac('sha256', 'WebAppData').update(telegramTestToken).digest();
+  const hash = createHmac('sha256', secret).update(checkString).digest('hex');
+  const params = new URLSearchParams(fields);
+  params.set('hash', hash);
+  return params.toString();
+}
+
+test('Telegram initData signature is verified and user ID is normalized', () => {
+  const identity = verifyTelegramInitData(makeTelegramInitData(), telegramTestToken, {
+    now: telegramTestNow
+  });
+  assert.equal(identity.telegramUserId, '123456789');
+  assert.equal(identity.firstName, 'Test');
+  assert.equal(identity.username, 'test_player');
+});
+
+test('Telegram initData rejects a modified field', () => {
+  const tampered = makeTelegramInitData().replace('test_player', 'attacker');
+  assert.throws(
+    () => verifyTelegramInitData(tampered, telegramTestToken, { now: telegramTestNow }),
+    TelegramAuthError
+  );
+});
+
+test('Telegram initData rejects expired data', () => {
+  const stale = makeTelegramInitData(Math.floor(telegramTestNow / 1000) - 3601);
+  assert.throws(
+    () => verifyTelegramInitData(stale, telegramTestToken, { now: telegramTestNow }),
+    TelegramAuthError
+  );
+});
+
+test('Telegram initData rejects duplicate fields', () => {
+  const duplicate = makeTelegramInitData() + '&auth_date=1800000000';
+  assert.throws(
+    () => verifyTelegramInitData(duplicate, telegramTestToken, { now: telegramTestNow }),
+    TelegramAuthError
+  );
+});
+
+test('Telegram login sets an HttpOnly session cookie and /api/me reads it', async () => {
+  const fakeAuth = {
+    async loginWithTelegram(initData) {
+      assert.equal(initData, 'verified-test-init-data');
+      return {
+        token: 'a'.repeat(43),
+        user: { id: 'player-1', telegramUserId: '123456789', firstName: 'Test' }
+      };
+    },
+    async getUserBySession(token) {
+      return token === 'a'.repeat(43)
+        ? { id: 'player-1', telegramUserId: '123456789', firstName: 'Test' }
+        : null;
+    },
+    async revokeSession() {}
+  };
+
+  await withServer({ auth: fakeAuth }, async (baseUrl) => {
+    const login = await fetch(baseUrl + '/api/auth/telegram', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: 'verified-test-init-data' })
+    });
+    assert.equal(login.status, 200);
+    assert.match(login.headers.get('set-cookie'), /HttpOnly/);
+    assert.match(login.headers.get('set-cookie'), /SameSite=Lax/);
+
+    const me = await fetch(baseUrl + '/api/me', {
+      headers: { cookie: 'ft_session=' + 'a'.repeat(43) }
+    });
+    assert.equal(me.status, 200);
+    assert.equal((await me.json()).user.telegramUserId, '123456789');
+  });
+});
+
+test('logout clears the session cookie', async () => {
+  await withServer({ auth: { revokeSession: async () => {} } }, async (baseUrl) => {
+    const response = await fetch(baseUrl + '/api/auth/logout', { method: 'POST' });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
+  });
+});
