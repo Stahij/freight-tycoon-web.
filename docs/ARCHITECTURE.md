@@ -18,21 +18,19 @@
 ## 2. Целевая схема
 
 ```text
-Mobile / Web Client
-        |
-   HTTPS API
-        |
-Application Server (modular monolith)
-  |       |        |        |
-Auth   Company   Market   Operations
-  |       |        |        |
-  +-------+--------+--------+
-                  |
-          Domain Services
-                  |
-             PostgreSQL
-                  |
-        Scheduled World Processor
+Telegram Bot
+  |  запуск Mini App, команды, уведомления
+  v
+Telegram Mini App (основной игровой клиент)
+  |  подписанные Telegram initData по HTTPS
+  v
+Node.js API (модульный монолит)
+  |  проверка Telegram identity и игровые сессии
+  |  Company / Market / Operations / Economy
+  v
+Supabase PostgreSQL
+  |
+World Processor (серверное игровое время)
 ```
 
 Сервер может предоставлять WebSocket/SSE для уведомлений и обновлений интерфейса. Источник данных при этом остаётся PostgreSQL; потеря realtime-соединения не должна влиять на корректность игры.
