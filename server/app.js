@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { timingSafeEqual } from 'node:crypto';
 import { TelegramAuthError } from './telegram.js';
 
 const SESSION_COOKIE = 'ft_session';
@@ -67,6 +68,8 @@ export function createHttpServer({
   checkDatabase = async () => true,
   auth = null,
   companyService = null,
+  bot = null,
+  webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET,
   secureCookies = process.env.NODE_ENV === 'production'
 } = {}) {
   return createServer(async (request, response) => {
@@ -87,6 +90,30 @@ export function createHttpServer({
         sendJson(response, 200, { status: 'ready', database: 'connected' });
       } catch {
         sendJson(response, 503, { status: 'not_ready', database: 'unavailable' });
+      }
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/telegram/webhook') {
+      if (!bot || !webhookSecret) {
+        sendJson(response, 503, { error: 'telegram_bot_unavailable' });
+        return;
+      }
+      const suppliedSecret = request.headers['x-telegram-bot-api-secret-token'];
+      const supplied = Buffer.from(typeof suppliedSecret === 'string' ? suppliedSecret : '');
+      const expected = Buffer.from(webhookSecret);
+      if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+        sendJson(response, 401, { error: 'unauthorized' });
+        return;
+      }
+      try {
+        const update = await readJsonBody(request);
+        await bot.handleUpdate(update);
+        sendJson(response, 200, { ok: true });
+      } catch (error) {
+        sendJson(response, error.statusCode ?? 500, {
+          error: error.statusCode === 400 ? 'invalid_json' : 'webhook_failed'
+        });
       }
       return;
     }
