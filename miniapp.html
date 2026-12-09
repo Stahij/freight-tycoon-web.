@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b2c">
+  <meta name="description" content="Freight Tycoon — многопользовательская транспортная компания в Telegram.">
+  <title>Freight Tycoon</title>
+  <link rel="stylesheet" href="miniapp.css">
+  <script src="https://telegram.org/js/telegram-web-app.js?65"></script>
+  <script type="module" src="src/miniapp.js"></script>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand-mark">FT</div>
+      <div class="brand-copy"><strong>FREIGHT TYCOON</strong><span>TRANSPORT COMPANY</span></div>
+      <span class="live-dot" aria-label="Серверная игра"></span>
+    </header>
+
+    <main>
+      <section id="loading-view" class="state-card">
+        <div class="loader" aria-hidden="true"></div>
+        <h1>Подключаемся к диспетчерской</h1>
+        <p>Проверяем профиль и состояние компании.</p>
+      </section>
+
+      <section id="telegram-view" class="state-card" hidden>
+        <div class="hero-symbol">↗</div>
+        <p class="eyebrow">FREIGHT TYCOON · TELEGRAM</p>
+        <h1>Игра начинается в Telegram</h1>
+        <p>Откройте это приложение через кнопку «Играть» в нашем Telegram-боте. Так сервер сможет безопасно подтвердить ваш аккаунт.</p>
+        <div class="hint">Обычный браузер не передаёт подписанные Telegram-данные для входа.</div>
+      </section>
+
+      <section id="error-view" class="state-card" hidden>
+        <div class="error-symbol">!</div>
+        <p class="eyebrow">СВЯЗЬ С СЕРВЕРОМ</p>
+        <h1 id="error-title">Не удалось подключиться</h1>
+        <p id="error-message">Попробуйте ещё раз.</p>
+        <button id="retry-button" class="primary-button" type="button">Повторить</button>
+      </section>
+
+      <section id="onboarding-view" hidden>
+        <div class="welcome">
+          <p class="eyebrow">НОВЫЙ ИГРОК</p>
+          <h1>Добро пожаловать<span id="player-name"></span>.</h1>
+          <p>Теперь вы можете основать собственную транспортную компанию. Начните с названия — остальное построим постепенно.</p>
+        </div>
+        <form id="company-form" class="form-card">
+          <label for="company-name">Название компании</label>
+          <input id="company-name" name="name" type="text" minlength="2" maxlength="80" placeholder="Например, Northern Freight" autocomplete="organization" required>
+          <p class="field-hint">От 2 до 80 символов. Название можно будет использовать в игровом мире.</p>
+          <button id="create-button" class="primary-button" type="submit">Основать компанию <span>→</span></button>
+          <p id="form-error" class="form-error" role="alert" hidden></p>
+        </form>
+        <div class="onboarding-note"><span>✦</span><p><strong>Ваш путь в логистике</strong><br>Сначала компания и первый город. Затем — транспорт, контракты, маршруты и конкуренция с другими игроками.</p></div>
+      </section>
+
+      <section id="company-view" hidden>
+        <div class="welcome">
+          <p class="eyebrow">ДИСПЕТЧЕРСКАЯ · ВАША КОМПАНИЯ</p>
+          <h1>Добро пожаловать<span id="ready-player-name"></span>.</h1>
+          <p>Компания зарегистрирована. Это ваша отправная точка в общем мире Freight Tycoon.</p>
+        </div>
+        <article class="company-card">
+          <div class="company-card-top"><span class="company-icon">FT</span><span class="status-pill"><i></i> Зарегистрирована</span></div>
+          <p class="eyebrow">ТРАНСПОРТНАЯ КОМПАНИЯ</p>
+          <h2 id="ready-company-name">—</h2>
+          <div class="company-meta"><div><span>Репутация</span><strong id="company-reputation">—</strong></div><div><span>Статус</span><strong>Новая компания</strong></div></div>
+        </article>
+        <article class="next-step">
+          <p class="eyebrow">СЛЕДУЮЩИЙ ЭТАП</p>
+          <h2>Готовим первый рынок грузов</h2>
+          <p>Следующим обновлением откроем городские предприятия, предложения грузов и первые маршруты.</p>
+          <div class="progress-line"><i></i></div>
+          <span class="progress-caption">Регистрация компании завершена</span>
+        </article>
+        <button id="reload-button" class="secondary-button" type="button">Обновить данные</button>
+      </section>
+    </main>
+
+    <footer><span>FREIGHT TYCOON</span><span>МИР ЛОГИСТИКИ · В РАЗРАБОТКЕ</span></footer>
+  </div>
+</body>
+</html>
