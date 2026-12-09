@@ -36,7 +36,8 @@ CREATE TABLE branches (
   city_id uuid NOT NULL REFERENCES cities(id),
   name text NOT NULL,
   opened_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (company_id, city_id)
+  UNIQUE (company_id, city_id),
+  UNIQUE (id, company_id)
 );
 
 CREATE TABLE business_units (
@@ -50,26 +51,30 @@ CREATE TABLE business_units (
 
 CREATE TABLE vehicles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id uuid NOT NULL REFERENCES companies(id),
-  branch_id uuid NOT NULL REFERENCES branches(id),
+  company_id uuid NOT NULL,
+  branch_id uuid NOT NULL,
   model text NOT NULL,
   capacity_kg integer NOT NULL CHECK (capacity_kg > 0),
   condition numeric(5,2) NOT NULL DEFAULT 100 CHECK (condition BETWEEN 0 AND 100),
   status text NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'assigned', 'in_trip', 'maintenance', 'inactive')),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, company_id),
+  FOREIGN KEY (branch_id, company_id) REFERENCES branches(id, company_id)
 );
 
 CREATE TABLE employees (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  company_id uuid NOT NULL REFERENCES companies(id),
-  branch_id uuid NOT NULL REFERENCES branches(id),
+  company_id uuid NOT NULL,
+  branch_id uuid NOT NULL,
   full_name text NOT NULL,
   role text NOT NULL CHECK (role IN ('driver', 'dispatcher', 'mechanic', 'manager', 'courier')),
   skill smallint NOT NULL DEFAULT 50 CHECK (skill BETWEEN 0 AND 100),
   fatigue numeric(5,2) NOT NULL DEFAULT 0 CHECK (fatigue BETWEEN 0 AND 100),
   status text NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'assigned', 'working', 'resting', 'inactive')),
   salary_minor bigint NOT NULL DEFAULT 0 CHECK (salary_minor >= 0),
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (id, company_id),
+  FOREIGN KEY (branch_id, company_id) REFERENCES branches(id, company_id)
 );
 
 CREATE TABLE routes (
@@ -115,7 +120,9 @@ CREATE TABLE trips (
   distance_remaining_km integer NOT NULL CHECK (distance_remaining_km >= 0),
   started_at timestamptz NOT NULL DEFAULT now(),
   eta_at timestamptz NOT NULL,
-  completed_at timestamptz
+  completed_at timestamptz,
+  FOREIGN KEY (vehicle_id, company_id) REFERENCES vehicles(id, company_id),
+  FOREIGN KEY (driver_id, company_id) REFERENCES employees(id, company_id)
 );
 
 CREATE INDEX trips_company_status_idx ON trips (company_id, status);
