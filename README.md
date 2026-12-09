@@ -27,7 +27,7 @@ The repository includes:
 - player profile upsert by unique Telegram user ID;
 - random server-side session tokens, storing only their SHA-256 hashes in PostgreSQL;
 - HttpOnly SameSite=Lax session cookies, Secure in production;
-- endpoints: `POST /api/auth/telegram`, `GET /api/me`, `POST /api/auth/logout`;
+- endpoints: `POST /api/auth/telegram`, `GET /api/me`, `POST /api/auth/logout`, `POST /api/companies`, `GET /api/company`;
 - health endpoints: `GET /health/live`, `GET /health/ready`.
 
 Supabase PostgreSQL project is provisioned. Migrations 001 and 002 are applied. The Node.js process has not yet been connected to the live database because `DATABASE_URL` is not configured in a backend runtime.
@@ -56,6 +56,6 @@ GitHub Actions runs these checks on pushes and pull requests.
 
 ## Important limitations
 
-Telegram authentication is implemented and tested in CI, but real Telegram login still requires a BotFather token and a deployed backend connected to PostgreSQL. The Telegram Bot itself, Mini App launch button, company onboarding, server-side gameplay, live market and hybrid-time worker are still pending.
+Telegram authentication is implemented and tested in CI, but real Telegram login still requires a BotFather token and a deployed backend connected to PostgreSQL. The Telegram Bot itself, Mini App launch button, the Telegram Bot launch flow and Mini App UI, server-side gameplay, live market and hybrid-time worker are still pending. Company creation/retrieval endpoints are implemented, but the client onboarding screen is not yet connected.
 
 The Mini App and API should initially be served from the same HTTPS origin so the HttpOnly session cookie works without a broad CORS policy. GitHub Pages can host static files only; it cannot run the Node.js API or PostgreSQL.
