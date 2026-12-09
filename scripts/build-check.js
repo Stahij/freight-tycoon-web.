@@ -14,6 +14,8 @@ const required = [
   'server/auth.js',
   'server/company.js',
   'server/telegram.js',
+  'server/bot.js',
+  'scripts/configure-telegram.js',
   'server/index.js',
   'server/migrate.js',
   'migrations/001_initial_schema.sql',
