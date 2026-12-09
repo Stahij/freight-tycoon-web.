@@ -44,14 +44,14 @@ World Processor (серверное игровое время)
 - `migrations/001_initial_schema.sql` — начальная реляционная схема;
 - `tests/server.test.js` — проверки liveness/readiness и 404.
 
-Доступны `GET /health/live` и `GET /health/ready`. Игровые API, авторизация и обработчик игрового времени пока не реализованы. Каркас не подключён к браузерному прототипу.
+Доступны `GET /health/live` и `GET /health/ready`, Telegram auth endpoints и базовые company endpoints. Рынок, рейсы, игровая экономика и обработчик гибридного времени ещё не реализованы. Браузерный прототип пока не подключён к API.
 
 ## 4. Предлагаемый стек
 
 ### MVP
 
-- **Клиент:** сохранить существующий responsive HTML/CSS/JavaScript прототип и постепенно отделить UI от локальной симуляции.
-- **Backend:** Node.js (ES modules, JavaScript на первом этапе).
+- **Клиент:** Telegram Mini App на основе существующего responsive HTML/CSS/JavaScript прототипа; Telegram Web Apps SDK используется для интеграции с Telegram. Локальная симуляция остаётся прототипом.
+- **Бот:** Telegram Bot API для запуска Mini App, команд и уведомлений.\n- **Backend:** Node.js (ES modules, JavaScript на первом этапе), единый HTTPS API.
 - **HTTP API:** встроенный модуль Node.js `node:http` для первого небольшого REST-контура; Fastify можно рассмотреть позже, если появится реальная потребность в плагинах/схемах/сложной маршрутизации.
 - **База данных:** PostgreSQL через официальный по факту используемый драйвер сообщества `pg` (node-postgres).
 - **Конфигурация:** `dotenv` для локального `.env`; секреты не коммитить.
@@ -200,9 +200,11 @@ World Processor (серверное игровое время)
 
 Примерные маршруты, окончательные схемы уточняются при реализации:
 
-- `POST /api/auth/register`
-- `POST /api/auth/login`
+- `POST /api/auth/telegram`
+- `POST /api/auth/logout`
 - `GET /api/me`
+- `POST /api/companies`
+- `GET /api/company`
 - `POST /api/companies`
 - `GET /api/company`
 - `GET /api/cities/:cityId/market`
@@ -219,7 +221,7 @@ World Processor (серверное игровое время)
 
 - Валидация всех входных данных на сервере.
 - Проверка доступа к каждой компании и каждому ресурсу.
-- Хеширование паролей надёжным алгоритмом; сессии с безопасными сроками жизни.
+- Telegram initData проверяется на сервере; сессии выпускаются backend и хранятся в HttpOnly cookie. Подробности — в разделе 16.
 - Ограничение частоты запросов на чувствительных endpoints.
 - Защита от повторного выполнения команд.
 - Никаких денежных расчётов на клиенте как авторитетного результата.
