@@ -225,7 +225,7 @@ test('Mini App assets are served from an explicit allowlist', async () => {
     const js = await fetch(baseUrl + '/src/miniapp.js');
     const source = await js.text();
     assert.equal(js.status, 200);
-    assert.match(source, /window\\.Telegram/);
+    assert.match(source, /window[.]Telegram/);
     assert.match(source, /\/api\/auth\/telegram/);
 
     const unknown = await fetch(baseUrl + '/src/secret.js');
