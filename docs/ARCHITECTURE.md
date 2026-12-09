@@ -319,3 +319,13 @@ Telegram — не дополнительный канал авторизации
 - Старый `index.html` остаётся отдельным локальным одиночным прототипом; production entrypoint — Mini App.
 
 Реальный запуск ещё не подтверждён: требуются HTTPS deployment, DATABASE_URL и TELEGRAM_BOT_TOKEN в backend secrets, а также настройка Mini App URL через BotFather.
+
+
+## 18. Telegram Bot: запуск Mini App
+
+- `server/bot.js` отправляет приветствие и inline-кнопку `web_app` на команды `/start`, `/help`, `/app`; на другие текстовые сообщения бот повторно показывает кнопку запуска.
+- Сервис настраивает menu button через Bot API `setChatMenuButton`.
+- `POST /api/telegram/webhook` принимает обновления только с правильным `X-Telegram-Bot-Api-Secret-Token`; сравнение секрета выполняется через constant-time compare.
+- `scripts/configure-telegram.js` выполняет настройку menu button и webhook через Bot API. Запуск: `npm run telegram:configure`.
+- Переменные: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_MINI_APP_URL`, `TELEGRAM_WEBHOOK_URL`, `TELEGRAM_WEBHOOK_SECRET`. Все секреты задаются только в окружении сервера/команды настройки; значения не хранятся в Git.
+- URL Mini App и webhook должны быть публичными HTTPS URL. Реальная настройка ещё не выполнена, пока не заданы BotFather token и production URL.
