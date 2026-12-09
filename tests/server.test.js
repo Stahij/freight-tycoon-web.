@@ -233,3 +233,68 @@ test('Mini App assets are served from an explicit allowlist', async () => {
     assert.deepEqual(await unknown.json(), { error: 'not_found' });
   });
 });
+
+
+import { createTelegramBotService } from '../server/bot.js';
+
+test('Telegram bot sends a Mini App launch button for /start', async () => {
+  let requestUrl = '';
+  let requestBody;
+  const bot = createTelegramBotService({
+    token: '123456789:UNIT_TEST_TOKEN',
+    miniAppUrl: 'https://freight.example.com/',
+    fetchImpl: async (url, options) => {
+      requestUrl = url;
+      requestBody = JSON.parse(options.body);
+      return new Response(JSON.stringify({ ok: true, result: true }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' }
+      });
+    }
+  });
+
+  const result = await bot.handleUpdate({
+    message: { text: '/start', chat: { id: 12345 }, from: { is_bot: false } }
+  });
+  assert.deepEqual(result, { handled: true });
+  assert.match(requestUrl, /sendMessage$/);
+  assert.equal(requestBody.chat_id, '12345');
+  assert.equal(requestBody.reply_markup.inline_keyboard[0][0].text, '🚚 Играть');
+  assert.equal(requestBody.reply_markup.inline_keyboard[0][0].web_app.url, 'https://freight.example.com/');
+});
+
+test('Telegram bot refuses non-HTTPS Mini App URLs', () => {
+  assert.throws(
+    () => createTelegramBotService({
+      token: '123456789:UNIT_TEST_TOKEN',
+      miniAppUrl: 'http://freight.example.com'
+    }),
+    /HTTPS/
+  );
+});
+
+test('Telegram webhook requires the configured secret header', async () => {
+  let handled = 0;
+  const bot = { async handleUpdate() { handled += 1; } };
+  await withServer({ bot, webhookSecret: 'webhook_secret_123' }, async (baseUrl) => {
+    const denied = await fetch(baseUrl + '/api/telegram/webhook', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ update_id: 1 })
+    });
+    assert.equal(denied.status, 401);
+    assert.equal(handled, 0);
+
+    const accepted = await fetch(baseUrl + '/api/telegram/webhook', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-telegram-bot-api-secret-token': 'webhook_secret_123'
+      },
+      body: JSON.stringify({ update_id: 2 })
+    });
+    assert.equal(accepted.status, 200);
+    assert.deepEqual(await accepted.json(), { ok: true });
+    assert.equal(handled, 1);
+  });
+});
