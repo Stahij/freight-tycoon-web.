@@ -1,9 +1,16 @@
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { TelegramAuthError } from './telegram.js';
 
 const SESSION_COOKIE = 'ft_session';
 const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 const MAX_BODY_BYTES = 16 * 1024;
+const STATIC_ASSETS = new Map([
+  ['/', { file: new URL('../miniapp.html', import.meta.url), type: 'text/html; charset=utf-8' }],
+  ['/miniapp.html', { file: new URL('../miniapp.html', import.meta.url), type: 'text/html; charset=utf-8' }],
+  ['/miniapp.css', { file: new URL('../miniapp.css', import.meta.url), type: 'text/css; charset=utf-8' }],
+  ['/src/miniapp.js', { file: new URL('../src/miniapp.js', import.meta.url), type: 'text/javascript; charset=utf-8' }]
+]);
 
 function sendJson(response, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
@@ -198,6 +205,25 @@ export function createHttpServer({
       sendJson(response, 200, { status: 'ok' }, {
         'set-cookie': clearSessionCookie(secureCookies)
       });
+      return;
+    }
+
+    if (request.method === 'GET' && STATIC_ASSETS.has(url.pathname)) {
+      const asset = STATIC_ASSETS.get(url.pathname);
+      try {
+        const body = await readFile(asset.file);
+        response.writeHead(200, {
+          'content-type': asset.type,
+          'content-length': body.length,
+          'cache-control': 'no-cache',
+          'x-content-type-options': 'nosniff',
+          'referrer-policy': 'no-referrer',
+          'content-security-policy': "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'"
+        });
+        response.end(body);
+      } catch {
+        sendJson(response, 500, { error: 'asset_unavailable' });
+      }
       return;
     }
 
