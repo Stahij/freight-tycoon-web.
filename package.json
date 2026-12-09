@@ -5,7 +5,7 @@
   "type": "module",
   "description": "Telegram Mini App logistics game and Node.js server",
   "scripts": {
-    "check": "node --check src/game.js && node --check src/app.js && node --check sw.js && node --check server/app.js && node --check server/auth.js && node --check server/company.js && node --check server/telegram.js && node --check server/index.js && node --check server/migrate.js",
+    "check": "node --check src/game.js && node --check src/app.js && node --check src/miniapp.js && node --check sw.js && node --check server/app.js && node --check server/auth.js && node --check server/company.js && node --check server/telegram.js && node --check server/index.js && node --check server/migrate.js",
     "build": "node scripts/build-check.js",
     "test": "node --test",
     "start": "node server/index.js",
