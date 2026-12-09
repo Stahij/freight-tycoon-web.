@@ -59,6 +59,7 @@ function clearSessionCookie(secure) {
 export function createHttpServer({
   checkDatabase = async () => true,
   auth = null,
+  companyService = null,
   secureCookies = process.env.NODE_ENV === 'production'
 } = {}) {
   return createServer(async (request, response) => {
@@ -126,6 +127,61 @@ export function createHttpServer({
         sendJson(response, 200, { user });
       } catch {
         sendJson(response, 500, { error: 'internal_error' });
+      }
+      return;
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/company') {
+      if (!auth || !companyService) {
+        sendJson(response, 503, { error: 'company_unavailable' });
+        return;
+      }
+      try {
+        const user = await auth.getUserBySession(getCookie(request, SESSION_COOKIE));
+        if (!user) {
+          sendJson(response, 401, { error: 'unauthorized' });
+          return;
+        }
+        const company = await companyService.getForUser(user.id);
+        if (!company) {
+          sendJson(response, 404, { error: 'company_not_found' });
+          return;
+        }
+        sendJson(response, 200, { company });
+      } catch {
+        sendJson(response, 500, { error: 'internal_error' });
+      }
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/companies') {
+      if (!auth || !companyService) {
+        sendJson(response, 503, { error: 'company_unavailable' });
+        return;
+      }
+      try {
+        const user = await auth.getUserBySession(getCookie(request, SESSION_COOKIE));
+        if (!user) {
+          sendJson(response, 401, { error: 'unauthorized' });
+          return;
+        }
+        const body = await readJsonBody(request);
+        if (!body || typeof body.name !== 'string') {
+          sendJson(response, 400, { error: 'company_name_required' });
+          return;
+        }
+        const company = await companyService.createForUser(user.id, body.name);
+        sendJson(response, 201, { company });
+      } catch (error) {
+        if (error.code === 'COMPANY_NAME_INVALID') {
+          sendJson(response, 400, { error: 'company_name_invalid' });
+        } else if (error.code === 'COMPANY_ALREADY_EXISTS') {
+          sendJson(response, 409, { error: 'company_already_exists' });
+        } else {
+          sendJson(response, error.statusCode ?? 500, {
+            error: error.statusCode === 400 ? 'invalid_json' : 'internal_error'
+          });
+        }
       }
       return;
     }
