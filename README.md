@@ -1,42 +1,48 @@
-# Freight Tycoon Web — prototype 0.2.0
+# Freight Tycoon — Telegram Mini App game
 
-Browser-first responsive prototype plus the first server foundation for the multiplayer game.
+A multiplayer logistics business simulator designed to run inside Telegram. The Telegram Bot is the entry point and notification channel; the Telegram Mini App is the primary game client.
 
 ## Project documents
 - [Game Design](docs/GAME_DESIGN.md) — game vision, market, company structure, gameplay loop and hybrid time model.
-- [Architecture](docs/ARCHITECTURE.md) — backend, PostgreSQL, domain modules, API, economy and world processing.
+- [Architecture](docs/ARCHITECTURE.md) — Telegram integration, backend, PostgreSQL, domain modules, API and economy.
 - [Roadmap](docs/ROADMAP.md) — implementation stages and acceptance criteria.
-- [Technical audit](docs/technical-audit.md) — risks identified in the original specification.
+- [Technical audit](docs/technical-audit.md) — risks identified in the original prototype.
 
-## Current browser prototype
-- Responsive company dashboard.
-- Sample freight contracts with route distance, deadlines, payouts and estimated variable costs.
-- Starter truck and driver.
-- Day-by-day local simulation.
-- Local browser save/load via localStorage.
+## Current implementation status
 
-The browser prototype is still a local single-player demo. It is not yet connected to the API.
+### Browser prototype
+The original responsive dashboard remains available as a local single-player prototype:
+- company dashboard and sample freight contracts;
+- starter truck and driver;
+- local day-by-day simulation;
+- localStorage save/load.
 
-## Server foundation
+It is not the production multiplayer client and is not yet connected to the server API.
 
-The repository now includes a minimal Node.js HTTP API, PostgreSQL connection pool, transactional migration runner and initial relational schema.
+### Node.js API and Telegram authentication
+The repository includes:
+- Node.js HTTP API and PostgreSQL connection pool;
+- ordered SQL migration runner;
+- Telegram Mini App initData HMAC-SHA-256 verification with auth_date freshness check;
+- player profile upsert by unique Telegram user ID;
+- random server-side session tokens, storing only their SHA-256 hashes in PostgreSQL;
+- HttpOnly SameSite=Lax session cookies, Secure in production;
+- endpoints: `POST /api/auth/telegram`, `GET /api/me`, `POST /api/auth/logout`;
+- health endpoints: `GET /health/live`, `GET /health/ready`.
 
-Requirements: Node.js 20+ and PostgreSQL 13+.
+Supabase PostgreSQL project is provisioned. Migrations 001 and 002 are applied. The Node.js process has not yet been connected to the live database because `DATABASE_URL` is not configured in a backend runtime.
+
+## Local development
+
+Requirements: Node.js 20+ and PostgreSQL.
 
 1. Install dependencies: `npm install`.
-2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
-3. Apply the initial schema: `npm run db:migrate`.
-4. Start the API: `npm start`.
+2. Copy `.env.example` to `.env`.
+3. Set `DATABASE_URL` and `TELEGRAM_BOT_TOKEN` in the private environment. Never commit real secrets or send the bot token in chat.
+4. Run pending migrations: `npm run db:migrate`.
+5. Start the API: `npm start`.
 
-The API listens on port 3000 by default. Set `PORT` to change it.
-
-Health endpoints:
-- `GET /health/live` — process liveness.
-- `GET /health/ready` — checks PostgreSQL connectivity.
-
-For managed PostgreSQL providers that require TLS, set `PGSSLMODE=require`. Only set `PGSSL_REJECT_UNAUTHORIZED=false` when the provider explicitly requires disabling certificate verification.
-
-The initial migration creates identity, company, branch, business-unit, city, route, fleet, workforce, contract, trip, ledger and world-clock tables. No registration, gameplay or multiplayer API endpoints are exposed yet.
+The API listens on port 3000 by default. Set `PORT` to change it. For providers that require TLS, set `PGSSLMODE=require`.
 
 ## Development checks
 
@@ -46,8 +52,10 @@ npm run build
 npm test
 ```
 
+GitHub Actions runs these checks on pushes and pull requests.
+
 ## Important limitations
 
-The current browser UI still uses localStorage and its original day-by-day simulation. The server foundation is separate and does not yet control player state. Authentication, company creation, live market, server-side trip processing and hybrid-time worker remain future implementation steps.
+Telegram authentication is implemented and tested in CI, but real Telegram login still requires a BotFather token and a deployed backend connected to PostgreSQL. The Telegram Bot itself, Mini App launch button, company onboarding, server-side gameplay, live market and hybrid-time worker are still pending.
 
-GitHub Pages can host the static browser prototype; it cannot host the Node.js API process or PostgreSQL database.
+The Mini App and API should initially be served from the same HTTPS origin so the HttpOnly session cookie works without a broad CORS policy. GitHub Pages can host static files only; it cannot run the Node.js API or PostgreSQL.
