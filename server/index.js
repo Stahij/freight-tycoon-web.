@@ -3,6 +3,7 @@ import pg from 'pg';
 import { createHttpServer } from './app.js';
 import { createAuthService } from './auth.js';
 import { createCompanyService } from './company.js';
+import { createTelegramBotService } from './bot.js';
 
 const { Pool } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -23,10 +24,18 @@ const pool = new Pool({
 
 const auth = createAuthService({ pool, botToken: process.env.TELEGRAM_BOT_TOKEN });
 const companyService = createCompanyService({ pool });
+const telegramBot = process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_MINI_APP_URL
+  ? createTelegramBotService({
+      token: process.env.TELEGRAM_BOT_TOKEN,
+      miniAppUrl: process.env.TELEGRAM_MINI_APP_URL
+    })
+  : null;
 
 const server = createHttpServer({
   auth,
   companyService,
+  bot: telegramBot,
+  webhookSecret: process.env.TELEGRAM_WEBHOOK_SECRET,
   checkDatabase: async () => {
     await pool.query('SELECT 1');
     return true;
