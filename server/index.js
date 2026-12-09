@@ -2,6 +2,7 @@ import 'dotenv/config';
 import pg from 'pg';
 import { createHttpServer } from './app.js';
 import { createAuthService } from './auth.js';
+import { createCompanyService } from './company.js';
 
 const { Pool } = pg;
 const databaseUrl = process.env.DATABASE_URL;
@@ -21,9 +22,11 @@ const pool = new Pool({
 });
 
 const auth = createAuthService({ pool, botToken: process.env.TELEGRAM_BOT_TOKEN });
+const companyService = createCompanyService({ pool });
 
 const server = createHttpServer({
   auth,
+  companyService,
   checkDatabase: async () => {
     await pool.query('SELECT 1');
     return true;
