@@ -61,7 +61,7 @@ function makeTelegramInitData(authDate = Math.floor(telegramTestNow / 1000)) {
     user: JSON.stringify({ id: 123456789, first_name: 'Test', username: 'test_player' })
   };
   const checkString = Object.entries(fields)
-    .sort(([a], [b]) => a.localeCompare(b))
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([key, value]) => key + '=' + value)
     .join('\n');
   const secret = createHmac('sha256', 'WebAppData').update(telegramTestToken).digest();
