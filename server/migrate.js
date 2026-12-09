@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -17,11 +17,10 @@ const pool = new Pool({
     : undefined
 });
 
-const migrationName = '001_initial_schema';
-const migrationSql = await readFile(
-  new URL('../migrations/001_initial_schema.sql', import.meta.url),
-  'utf8'
-);
+const migrationsDirectory = new URL('../migrations/', import.meta.url);
+const migrationFiles = (await readdir(migrationsDirectory))
+  .filter((file) => /^\d{3}_[a-z0-9_]+\.sql$/.test(file))
+  .sort();
 
 const client = await pool.connect();
 try {
@@ -35,20 +34,24 @@ try {
   `);
   await client.query('ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY');
 
-  const existing = await client.query(
-    'SELECT name FROM schema_migrations WHERE name = $1',
-    [migrationName]
-  );
+  for (const file of migrationFiles) {
+    const migrationName = file.replace(/\.sql$/, '');
+    const existing = await client.query(
+      'SELECT name FROM schema_migrations WHERE name = $1',
+      [migrationName]
+    );
+    if (existing.rowCount > 0) {
+      console.log(`Migration already applied: ${migrationName}`);
+      continue;
+    }
 
-  if (existing.rowCount === 0) {
-    await client.query(migrationSql);
+    const sql = await readFile(new URL(file, migrationsDirectory), 'utf8');
+    await client.query(sql);
     await client.query(
       'INSERT INTO schema_migrations (name) VALUES ($1)',
       [migrationName]
     );
     console.log(`Applied migration: ${migrationName}`);
-  } else {
-    console.log(`Migration already applied: ${migrationName}`);
   }
 
   await client.query('COMMIT');
