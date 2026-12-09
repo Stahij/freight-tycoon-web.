@@ -1,6 +1,6 @@
-# Freight Tycoon Web — prototype 0.1.0
+# Freight Tycoon Web — prototype 0.2.0
 
-Browser-first responsive prototype for desktop and mobile browsers. It uses plain HTML, CSS and JavaScript with no runtime dependencies.
+Browser-first responsive prototype plus the first server foundation for the multiplayer game.
 
 ## Project documents
 - [Game Design](docs/GAME_DESIGN.md) — game vision, market, company structure, gameplay loop and hybrid time model.
@@ -8,31 +8,46 @@ Browser-first responsive prototype for desktop and mobile browsers. It uses plai
 - [Roadmap](docs/ROADMAP.md) — implementation stages and acceptance criteria.
 - [Technical audit](docs/technical-audit.md) — risks identified in the original specification.
 
-## Prototype features
+## Current browser prototype
 - Responsive company dashboard.
 - Sample freight contracts with route distance, deadlines, payouts and estimated variable costs.
 - Starter truck and driver.
-- Day-by-day simulation with trip progress, fuel/wear, payouts, penalties, fatigue and payroll.
-- Truck condition and paid repairs.
-- Central money ledger.
+- Day-by-day local simulation.
 - Local browser save/load via localStorage.
-- Automated Node.js tests.
 
-## Run locally
-Requires Node.js 20+ for tests and any modern browser. Recommended: run `python -m http.server 8080` from this directory and open `http://localhost:8080`. Run `npm run check`, `npm run build`, and `npm test`.
+The browser prototype is still a local single-player demo. It is not yet connected to the API.
+
+## Server foundation
+
+The repository now includes a minimal Node.js HTTP API, PostgreSQL connection pool, transactional migration runner and initial relational schema.
+
+Requirements: Node.js 20+ and PostgreSQL 13+.
+
+1. Install dependencies: `npm install`.
+2. Copy `.env.example` to `.env` and set `DATABASE_URL`.
+3. Apply the initial schema: `npm run db:migrate`.
+4. Start the API: `npm start`.
+
+The API listens on port 3000 by default. Set `PORT` to change it.
+
+Health endpoints:
+- `GET /health/live` — process liveness.
+- `GET /health/ready` — checks PostgreSQL connectivity.
+
+For managed PostgreSQL providers that require TLS, set `PGSSLMODE=require`. Only set `PGSSL_REJECT_UNAUTHORIZED=false` when the provider explicitly requires disabling certificate verification.
+
+The initial migration creates identity, company, branch, business-unit, city, route, fleet, workforce, contract, trip, ledger and world-clock tables. No registration, gameplay or multiplayer API endpoints are exposed yet.
+
+## Development checks
+
+```sh
+npm run check
+npm run build
+npm test
+```
 
 ## Important limitations
-This is a playable technical prototype, not the complete game from the original Unity/C# design specification. The map is represented by route cards, offers are fixed sample data, movement is simplified, and economy values are provisional. No accounts, cloud saves, multiplayer, or cross-device sync are implemented.
 
-## Architecture
-- `src/game.js`: simulation logic, ledger and save validation.
-- `src/app.js`: UI rendering and interactions.
-- `styles.css`: responsive interface.
-- `tests/game.test.js`: unit and invariant tests.
+The current browser UI still uses localStorage and its original day-by-day simulation. The server foundation is separate and does not yet control player state. Authentication, company creation, live market, server-side trip processing and hybrid-time worker remain future implementation steps.
 
-GitHub Actions workflows check JavaScript syntax and run tests. A separate workflow is prepared to publish the site through GitHub Pages.
-
-## Online playtest
-After the GitHub Pages workflow completes successfully, open: https://stahij.github.io/freight-tycoon-web./
-
-On Android, open the link in Chrome. The prototype stores the current save in that browser on that device.
+GitHub Pages can host the static browser prototype; it cannot host the Node.js API process or PostgreSQL database.
