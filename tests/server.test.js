@@ -146,3 +146,59 @@ test('logout clears the session cookie', async () => {
     assert.match(response.headers.get('set-cookie'), /Max-Age=0/);
   });
 });
+
+
+test('authenticated player can create a company and retrieve it', async () => {
+  let createdName = null;
+  const fakeAuth = {
+    async getUserBySession(token) {
+      return token === 'b'.repeat(43) ? { id: 'player-2' } : null;
+    }
+  };
+  const fakeCompanyService = {
+    async createForUser(userId, name) {
+      assert.equal(userId, 'player-2');
+      createdName = name;
+      return { id: 'company-1', name, reputation: 50 };
+    },
+    async getForUser(userId) {
+      assert.equal(userId, 'player-2');
+      return createdName ? { id: 'company-1', name: createdName, reputation: 50 } : null;
+    }
+  };
+
+  await withServer({ auth: fakeAuth, companyService: fakeCompanyService }, async (baseUrl) => {
+    const headers = {
+      cookie: 'ft_session=' + 'b'.repeat(43),
+      'content-type': 'application/json'
+    };
+    const created = await fetch(baseUrl + '/api/companies', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'Northern Freight' })
+    });
+    assert.equal(created.status, 201);
+    assert.equal((await created.json()).company.name, 'Northern Freight');
+
+    const loaded = await fetch(baseUrl + '/api/company', {
+      headers: { cookie: headers.cookie }
+    });
+    assert.equal(loaded.status, 200);
+    assert.equal((await loaded.json()).company.id, 'company-1');
+  });
+});
+
+test('company creation rejects unauthenticated requests', async () => {
+  await withServer({
+    auth: { getUserBySession: async () => null },
+    companyService: { createForUser: async () => { throw new Error('must not be called'); } }
+  }, async (baseUrl) => {
+    const response = await fetch(baseUrl + '/api/companies', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: 'Test Company' })
+    });
+    assert.equal(response.status, 401);
+    assert.deepEqual(await response.json(), { error: 'unauthorized' });
+  });
+});
