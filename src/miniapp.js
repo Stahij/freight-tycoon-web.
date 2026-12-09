@@ -83,7 +83,6 @@ async function loadPlayer() {
     } catch (error) {
       if (error.status === 404) {
         show('onboarding-view');
-        $('#company-name').focus({ preventScroll: true });
       } else {
         throw error;
       }
