@@ -67,7 +67,7 @@ CREATE TABLE employees (
   role text NOT NULL CHECK (role IN ('driver', 'dispatcher', 'mechanic', 'manager', 'courier')),
   skill smallint NOT NULL DEFAULT 50 CHECK (skill BETWEEN 0 AND 100),
   fatigue numeric(5,2) NOT NULL DEFAULT 0 CHECK (fatigue BETWEEN 0 AND 100),
-  status text NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'assigned', 'working', '休息', 'inactive')),
+  status text NOT NULL DEFAULT 'available' CHECK (status IN ('available', 'assigned', 'working', 'resting', 'inactive')),
   salary_minor bigint NOT NULL DEFAULT 0 CHECK (salary_minor >= 0),
   created_at timestamptz NOT NULL DEFAULT now()
 );
