@@ -1,17 +1,66 @@
 import { createServer } from 'node:http';
+import { TelegramAuthError } from './telegram.js';
 
-function sendJson(response, statusCode, payload) {
+const SESSION_COOKIE = 'ft_session';
+const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+const MAX_BODY_BYTES = 16 * 1024;
+
+function sendJson(response, statusCode, payload, extraHeaders = {}) {
   const body = JSON.stringify(payload);
   response.writeHead(statusCode, {
     'content-type': 'application/json; charset=utf-8',
     'content-length': Buffer.byteLength(body),
     'cache-control': 'no-store',
-    'x-content-type-options': 'nosniff'
+    'x-content-type-options': 'nosniff',
+    ...extraHeaders
   });
   response.end(body);
 }
 
-export function createHttpServer({ checkDatabase = async () => true } = {}) {
+async function readJsonBody(request) {
+  const chunks = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > MAX_BODY_BYTES) {
+      const error = new Error('Request body is too large.');
+      error.statusCode = 413;
+      throw error;
+    }
+    chunks.push(chunk);
+  }
+  try {
+    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  } catch {
+    const error = new Error('Request body must be valid JSON.');
+    error.statusCode = 400;
+    throw error;
+  }
+}
+
+function getCookie(request, name) {
+  const header = request.headers.cookie ?? '';
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator < 0) continue;
+    if (part.slice(0, separator).trim() === name) return part.slice(separator + 1).trim();
+  }
+  return null;
+}
+
+function setSessionCookie(token, secure) {
+  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${SESSION_MAX_AGE_SECONDS}${secure ? '; Secure' : ''}`;
+}
+
+function clearSessionCookie(secure) {
+  return `${SESSION_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secure ? '; Secure' : ''}`;
+}
+
+export function createHttpServer({
+  checkDatabase = async () => true,
+  auth = null,
+  secureCookies = process.env.NODE_ENV === 'production'
+} = {}) {
   return createServer(async (request, response) => {
     const url = new URL(request.url ?? '/', 'http://localhost');
 
@@ -31,6 +80,68 @@ export function createHttpServer({ checkDatabase = async () => true } = {}) {
       } catch {
         sendJson(response, 503, { status: 'not_ready', database: 'unavailable' });
       }
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/auth/telegram') {
+      if (!auth) {
+        sendJson(response, 503, { error: 'auth_unavailable' });
+        return;
+      }
+      try {
+        const body = await readJsonBody(request);
+        if (!body || typeof body.initData !== 'string') {
+          sendJson(response, 400, { error: 'init_data_required' });
+          return;
+        }
+        const result = await auth.loginWithTelegram(body.initData);
+        sendJson(response, 200, { user: result.user }, {
+          'set-cookie': setSessionCookie(result.token, secureCookies)
+        });
+      } catch (error) {
+        if (error instanceof TelegramAuthError) {
+          sendJson(response, 401, { error: 'telegram_auth_invalid' });
+        } else if (error.code === 'AUTH_NOT_CONFIGURED') {
+          sendJson(response, 503, { error: 'auth_unavailable' });
+        } else {
+          sendJson(response, error.statusCode ?? 500, {
+            error: error.statusCode === 400 ? 'invalid_json' : 'internal_error'
+          });
+        }
+      }
+      return;
+    }
+
+    if (request.method === 'GET' && url.pathname === '/api/me') {
+      if (!auth) {
+        sendJson(response, 503, { error: 'auth_unavailable' });
+        return;
+      }
+      try {
+        const user = await auth.getUserBySession(getCookie(request, SESSION_COOKIE));
+        if (!user) {
+          sendJson(response, 401, { error: 'unauthorized' });
+          return;
+        }
+        sendJson(response, 200, { user });
+      } catch {
+        sendJson(response, 500, { error: 'internal_error' });
+      }
+      return;
+    }
+
+    if (request.method === 'POST' && url.pathname === '/api/auth/logout') {
+      if (auth) {
+        try {
+          await auth.revokeSession(getCookie(request, SESSION_COOKIE));
+        } catch {
+          sendJson(response, 500, { error: 'internal_error' });
+          return;
+        }
+      }
+      sendJson(response, 200, { status: 'ok' }, {
+        'set-cookie': clearSessionCookie(secureCookies)
+      });
       return;
     }
 
