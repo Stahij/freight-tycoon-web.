@@ -33,6 +33,7 @@ try {
       applied_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+  await client.query('ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY');
 
   const existing = await client.query(
     'SELECT name FROM schema_migrations WHERE name = $1',
