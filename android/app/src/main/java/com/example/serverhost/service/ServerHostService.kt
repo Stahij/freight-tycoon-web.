@@ -159,7 +159,7 @@ class ServerHostService : Service() {
                     token = it,
                     logs = logs,
                     onUpdate = { update ->
-                        logs.info("telegram", "Update received: ${update.keys().asSequence().joinToString()}")
+                        logs.info("telegram", "Update received: ${update.keys.asSequence().joinToString()}")
                     }
                 )
             }
