@@ -27,6 +27,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 
 class ServerHostService : Service() {
@@ -82,6 +84,7 @@ class ServerHostService : Service() {
 
     private val serviceJob = SupervisorJob()
     private val serviceScope = CoroutineScope(serviceJob + Dispatchers.IO)
+    private val lifecycleMutex = Mutex()
 
     private lateinit var logs: ServerLogBus
     private var server: KtorServerCore? = null
@@ -105,34 +108,41 @@ class ServerHostService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                serviceScope.launch { shutdownServer() }
+                serviceScope.launch { lifecycleMutex.withLock { shutdownServer() } }
                 return START_NOT_STICKY
             }
 
             ACTION_START_TUNNEL -> {
-                serviceScope.launch { startTunnelInternal() }
+                serviceScope.launch { lifecycleMutex.withLock { startTunnelInternal() } }
                 return START_STICKY
             }
 
             ACTION_STOP_TUNNEL -> {
-                serviceScope.launch { tunnel?.stop() }
+                serviceScope.launch { lifecycleMutex.withLock { tunnel?.stop() } }
                 return START_STICKY
             }
 
             ACTION_START, null -> {
-                currentPort = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT)
-                    ?: DEFAULT_PORT
-                ServerHostRuntime.setHostStatus(HostStatus.STARTING, currentPort)
-
+                val requestedPort = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT) ?: DEFAULT_PORT
                 try {
                     enterForeground()
                 } catch (exception: Exception) {
                     logs.error("service", "Cannot enter foreground: ${exception.message}")
+                    ServerHostRuntime.setHostStatus(HostStatus.ERROR, requestedPort)
                     stopSelf()
                     return START_NOT_STICKY
                 }
 
-                serviceScope.launch { startServerInternal() }
+                serviceScope.launch {
+                    lifecycleMutex.withLock {
+                        currentPort = requestedPort
+                        if (server?.isRunning() == true) {
+                            ServerHostRuntime.setHostStatus(HostStatus.RUNNING, currentPort)
+                        } else {
+                            startServerInternal()
+                        }
+                    }
+                }
                 return START_STICKY
             }
 
@@ -142,7 +152,8 @@ class ServerHostService : Service() {
 
     private suspend fun startServerInternal() {
         if (server?.isRunning() == true) {
-            logs.warn("service", "Server start ignored: already running")
+            logs.warn("service", "Server start ignored: already running on port $currentPort")
+            ServerHostRuntime.setHostStatus(HostStatus.RUNNING, currentPort)
             return
         }
 
