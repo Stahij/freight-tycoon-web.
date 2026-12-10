@@ -106,3 +106,14 @@ Create an isolated Android ARM64 JNI proof-of-concept for the dual-licensed Rust
 - [ ] Run the native tunnel on the actual phone and verify public HTTPS reachability.
 
 This is a build proof-of-concept only. The existing Kotlin tunnel manager remains unchanged until the native library and JNI lifecycle are validated.
+
+
+## CI failure diagnosis and correction — 2026-12-11
+
+- [x] Inspected failed Android workflow run 48669517715: Gradle configuration and Ktor HTTP smoke test passed; failure occurred in `android-actions/setup-android@v3` before Rust installation/build.
+- [x] Root cause confirmed from runner log: the action invoked `sdkmanager tools`, but the current Android SDK repository no longer provides the legacy `tools` package (`Failed to find package 'tools'`).
+- [x] Updated the setup action input to install `platform-tools` only; command-line tools are already installed by the action, and NDK remains installed explicitly in the following step.
+- [x] Freight Tycoon web checks run 48669517942 passed.
+- [ ] Re-run Android CI and verify NDK installation, Rust toolchain, ARM64 native library build, APK packaging and artifact upload.
+
+The failure was CI environment setup, not a Kotlin or application test failure. Native tunnel integration remains unverified.
