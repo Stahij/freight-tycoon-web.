@@ -68,7 +68,8 @@ jobs:
         run: |
           git clone https://github.com/ai-tech-db/cloudflare-quick-tunnel-android.git /tmp/quick-tunnel
           git -C /tmp/quick-tunnel checkout 485e881417e96dad8675ad51cedc880c371d9fd7
-          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --manifest-path /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2/Cargo.toml --release
+          cd /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2
+          cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs" build --release
 
       - name: Assemble debug APK
         working-directory: android
