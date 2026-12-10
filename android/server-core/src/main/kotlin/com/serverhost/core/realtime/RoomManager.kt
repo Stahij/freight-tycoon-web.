@@ -11,15 +11,31 @@ import java.util.concurrent.ConcurrentHashMap
 
 class RoomManager(
     private val logs: ServerLogBus,
-    private val json: Json = Json
+    private val json: Json = Json,
+    private val maxConnections: Int = 256,
+    private val maxConnectionsPerRoom: Int = 32
 ) {
+    init {
+        require(maxConnections > 0) { "Maximum connections must be positive." }
+        require(maxConnectionsPerRoom > 0) { "Maximum room size must be positive." }
+    }
     private val rooms =
         ConcurrentHashMap<String, MutableSet<DefaultWebSocketServerSession>>()
 
+    @Synchronized
     fun join(
         roomId: String,
         session: DefaultWebSocketServerSession
     ): Int {
+        val existing = rooms[roomId]
+        val roomSize = existing?.size ?: 0
+        if (roomSize >= maxConnectionsPerRoom) {
+            throw IllegalStateException("Room is full.")
+        }
+        if (connectionCount() >= maxConnections) {
+            throw IllegalStateException("Server connection limit reached.")
+        }
+
         val members = rooms.computeIfAbsent(roomId) {
             ConcurrentHashMap.newKeySet()
         }
