@@ -141,7 +141,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
     val publicUrl = (tunnelState as? TunnelState.Connected)?.publicUrl
     var telemetry by remember { mutableStateOf<DeviceTelemetrySnapshot?>(null) }
     LaunchedEffect(Unit) {
-        val collector = DeviceTelemetry(context, ServerLogBus())
+        val collector = DeviceTelemetry(context)
         while (true) {
             telemetry = withContext(Dispatchers.IO) { collector.snapshot() }
             delay(5_000)
