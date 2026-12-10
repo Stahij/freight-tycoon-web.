@@ -51,6 +51,7 @@ android {
 
 dependencies {
     implementation(project(":server-core"))
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
