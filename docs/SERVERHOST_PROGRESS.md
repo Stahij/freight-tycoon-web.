@@ -51,6 +51,7 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [ ] Cloudflare binary execution and public URL reachability on Android.
 - [x] Added Telegram command handling for `/start`, `/help`, `/status`, `/rooms`, and `/url`; command replies are wired to the live server, room registry, and tunnel state. CI verification is running; Telegram API/device runtime still pending.
 - [ ] WebSocket multiplayer authentication and reconnect behavior.
+- [x] Added global/per-room WebSocket connection caps (256 total, 32 per room), server-assigned player IDs, and per-connection message rate limiting (30 messages/10 seconds) in addition to the existing 8 KiB payload limit. Runtime/client compatibility still needs verification.
 - [ ] File manager ZIP rollback/path safety automated tests.
 - [ ] Physical device end-to-end hosting test.
 
@@ -85,8 +86,9 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 
 - [x] Added working Telegram text-command dispatch in `ServerHostService`: `/start`, `/help`, `/status`, `/rooms`, `/url`.
 - [x] Command responses read the actual Ktor server state, room snapshots and Cloudflare tunnel state; failures are logged without crashing the polling loop.
-- [ ] Verify the Telegram command change in Android CI and then exercise it against a real bot token.
+- [x] Telegram command change passed Android CI and Ktor HTTP smoke test (run 48666115999); real bot token/device test remains pending.
+- [x] Added WebSocket capacity limits, server-side player identity, and rate limiting; latest CI validation is running.
 
 ## Next concrete step
 
-Fix the Android Cloudflare execution path with a separately validated native/JNI implementation, while continuing the remaining WebSocket security and file-manager tests. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
+Audit and validate an Android-native Cloudflare Quick Tunnel implementation (including DNS and dependency licensing), then add automated tests for WebSocket limits and ZIP import safety. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
