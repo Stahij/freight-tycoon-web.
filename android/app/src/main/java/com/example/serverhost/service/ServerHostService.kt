@@ -359,12 +359,12 @@ class ServerHostService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        serviceScope.launch {
-            runCatching { tunnel?.stop() }
-            runCatching { bot?.close() }
-            runCatching { server?.stop() }
-            releaseLocks()
-        }
+        runCatching { tunnel?.stopImmediately() }
+        runCatching { bot?.close() }
+        bot = null
+        runCatching { server?.stop() }
+        server = null
+        releaseLocks()
         serviceScope.cancel()
         super.onDestroy()
     }
