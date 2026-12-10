@@ -138,3 +138,17 @@ This correction addresses the working-directory failure only. It does not yet pr
 - [ ] Continue with ServerHost-specific JNI and physical-device tunnel validation only after the native library builds successfully.
 
 The failed run did not reach APK assembly. The web checks are green; the Android workflow is blocked only at the Rust dependency/toolchain compatibility step.
+
+
+## Native Quick Tunnel integration — 2026-12-11
+
+- [x] Verified successful Android CI run 48672250733: Gradle configuration, Ktor tests, ARM64 Rust cross-compilation, APK assembly and artifact upload all passed.
+- [x] Downloaded the produced APK artifact and inspected its ZIP contents: `lib/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so` is packaged (14.36 MB).
+- [x] Added a ServerHost-owned JNI C bridge for native start, URL retrieval and stop; no GhostChat JNI names are retained in the bridge.
+- [x] Added a Kotlin JNI wrapper and changed the tunnel manager to use the native Quick Tunnel API instead of downloading/executing the Go `cloudflared` binary from app-private storage.
+- [x] Updated the Android CI build to compile the JNI C shim into the pinned Rust shared library and rename the Rust TLS verifier JNI entrypoint to the ServerHost class.
+- [ ] Confirm the new JNI-linked library compiles and is packaged by CI.
+- [ ] Install the new APK on the physical phone and verify TLS verifier initialization, tunnel registration, public HTTPS response and graceful shutdown.
+- [ ] Inspect native logs on device if connection fails; source-level success is not runtime acceptance.
+
+The previous successful APK proves only that the Rust library can be built and packaged. It did not contain the ServerHost JNI bridge and must not be treated as a working tunnel release. The latest commits now add that bridge and route the Kotlin tunnel manager through it; device validation remains mandatory.
