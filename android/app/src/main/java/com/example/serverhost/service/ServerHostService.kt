@@ -143,6 +143,7 @@ class ServerHostService : Service() {
         }
 
         acquireLocks()
+        var candidateBot: TelegramBotClient? = null
 
         try {
             val preferences = getSharedPreferences("serverhost_config", MODE_PRIVATE)
@@ -153,7 +154,7 @@ class ServerHostService : Service() {
             val webhookSecret = preferences.getString("telegram_webhook_secret", null)
                 ?.takeIf { it.isNotBlank() }
 
-            val candidateBot = token?.let {
+            candidateBot = token?.let {
                 TelegramBotClient(
                     token = it,
                     logs = logs,
@@ -194,7 +195,7 @@ class ServerHostService : Service() {
                 "service",
                 "Server startup failed: ${exception.message ?: exception::class.simpleName}"
             )
-            bot?.close()
+            candidateBot?.close()
             bot = null
             server?.stop()
             server = null
