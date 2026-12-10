@@ -1,64 +1,272 @@
 package com.example.serverhost
 
+import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.example.serverhost.service.HostStatus
+import com.example.serverhost.service.ServerHostRuntime
+import com.example.serverhost.service.ServerHostService
+import com.example.serverhost.service.ServerHostServiceContract
+import com.example.serverhost.tunnel.TunnelState
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
+    private val notificationPermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            ServerHostTheme {
-                ServerHostBootstrapScreen()
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        setContent { ServerHostTheme { ServerHostApp() } }
+    }
+}
+
+@Composable
+private fun ServerHostTheme(content: @Composable () -> Unit) {
+    MaterialTheme(colorScheme = darkColorScheme(), content = content)
+}
+
+private enum class HostTab(val title: String) {
+    DASHBOARD("Обзор"), FILES("Файлы"), LOGS("Журнал"), SETTINGS("Настройки")
+}
+
+@Composable
+private fun ServerHostApp() {
+    var selectedTab by remember { mutableStateOf(HostTab.DASHBOARD) }
+    Scaffold(
+        topBar = {
+            Surface(color = MaterialTheme.colorScheme.surface) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Text("ServerHost", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Локальный игровой хост", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        },
+        bottomBar = {
+            NavigationBar {
+                HostTab.entries.forEach { tab ->
+                    NavigationBarItem(
+                        selected = selectedTab == tab,
+                        onClick = { selectedTab = tab },
+                        icon = { Text(when(tab) { HostTab.DASHBOARD -> "⌂"; HostTab.FILES -> "▤"; HostTab.LOGS -> "≡"; HostTab.SETTINGS -> "⚙" }) },
+                        label = { Text(tab.title) }
+                    )
+                }
+            }
+        }
+    ) { padding ->
+        when (selectedTab) {
+            HostTab.DASHBOARD -> DashboardScreen(Modifier.padding(padding))
+            HostTab.FILES -> FilesComingSoon(Modifier.padding(padding))
+            HostTab.LOGS -> LogsScreen(Modifier.padding(padding))
+            HostTab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
+        }
+    }
+}
+
+@Composable
+private fun DashboardScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val hostStatus by ServerHostRuntime.hostStatus.collectAsState()
+    val tunnelState by ServerHostRuntime.tunnelState.collectAsState()
+    val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
+    var port by remember { mutableStateOf(preferences.getInt(ServerHostServiceContract.KEY_PORT, ServerHostServiceContract.DEFAULT_PORT).toString()) }
+    val publicUrl = (tunnelState as? TunnelState.Connected)?.publicUrl
+    LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("СОСТОЯНИЕ ХОСТА", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when(hostStatus) {
+                            HostStatus.STOPPED -> "Остановлен"
+                            HostStatus.STARTING -> "Запускается…"
+                            HostStatus.RUNNING -> "Работает"
+                            HostStatus.ERROR -> "Ошибка запуска"
+                        },
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text("HTTP · порт ${ServerHostRuntime.localPort}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+        }
+        item {
+            OutlinedTextField(
+                value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) },
+                label = { Text("Порт сервера") }, singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = {
+                        val value = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@Button
+                        preferences.edit().putInt(ServerHostServiceContract.KEY_PORT, value).apply()
+                        ServerHostService.start(context, value)
+                    },
+                    enabled = hostStatus == HostStatus.STOPPED || hostStatus == HostStatus.ERROR,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Запустить") }
+                OutlinedButton(
+                    onClick = { ServerHostService.stop(context) },
+                    enabled = hostStatus != HostStatus.STOPPED,
+                    modifier = Modifier.weight(1f)
+                ) { Text("Остановить") }
+            }
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("CLOUDFLARE TUNNEL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        when(tunnelState) {
+                            TunnelState.Stopped -> "Не подключён"
+                            TunnelState.Downloading -> "Загрузка cloudflared…"
+                            TunnelState.Starting -> "Подключение…"
+                            is TunnelState.Connected -> "Публичный адрес активен"
+                            is TunnelState.Failed -> "Ошибка подключения"
+                        },
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (publicUrl != null) {
+                        Text(publicUrl, color = MaterialTheme.colorScheme.primary)
+                        OutlinedButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("ServerHost URL", publicUrl))
+                        }) { Text("Скопировать адрес") }
+                    }
+                    if (tunnelState is TunnelState.Failed) {
+                        Text((tunnelState as TunnelState.Failed).reason, color = MaterialTheme.colorScheme.error)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Button(onClick = { ServerHostService.startTunnel(context) }, enabled = hostStatus == HostStatus.RUNNING && tunnelState == TunnelState.Stopped) { Text("Открыть доступ") }
+                        OutlinedButton(onClick = { ServerHostService.stopTunnel(context) }, enabled = tunnelState !is TunnelState.Stopped) { Text("Отключить") }
+                    }
+                }
+            }
+        }
+        item {
+            Text("Папка сайта: files/www", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Проверка сервера: http://127.0.0.1:${ServerHostRuntime.localPort}/health", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun FilesComingSoon(modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Файлы сайта", style = MaterialTheme.typography.headlineSmall)
+        Text("Web Root: files/www", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Файловый менеджер и импорт ZIP подключаются следующим блоком работ. Сервер уже раздаёт содержимое этой папки.")
+    }
+}
+
+@Composable
+private fun LogsScreen(modifier: Modifier = Modifier) {
+    val logs by ServerHostRuntime.logs.collectAsState()
+    LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        item { Text("Журнал событий", style = MaterialTheme.typography.headlineSmall) }
+        if (logs.isEmpty()) item { Text("Записей пока нет", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        items(logs.reversed()) { entry ->
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                Text("${entry.level} · ${entry.source}", style = MaterialTheme.typography.labelMedium, color = when(entry.level.name) { "ERROR" -> MaterialTheme.colorScheme.error; "WARN" -> MaterialTheme.colorScheme.tertiary; else -> MaterialTheme.colorScheme.primary })
+                Text(entry.message, style = MaterialTheme.typography.bodyMedium)
+                Text(entry.timestamp, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Divider()
             }
         }
     }
 }
 
 @Composable
-private fun ServerHostTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(),
-        content = content
-    )
-}
-
-@Composable
-private fun ServerHostBootstrapScreen() {
-    Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Text(
-                text = "ServerHost",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-            Text(
-                text = "Android host foundation",
-                modifier = Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+private fun SettingsScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
+    var token by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, "") ?: "") }
+    var secret by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, "") ?: "") }
+    var autoTunnel by remember { mutableStateOf(preferences.getBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, false)) }
+    Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Настройки", style = MaterialTheme.typography.headlineSmall)
+        OutlinedTextField(
+            value = token, onValueChange = { token = it },
+            label = { Text("Telegram Bot Token") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = secret, onValueChange = { secret = it },
+            label = { Text("Webhook secret (если используется)") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth()
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Автозапуск Cloudflare")
+                Text("Поднимать публичный туннель вместе с сервером", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = autoTunnel, onCheckedChange = { autoTunnel = it })
         }
+        Button(onClick = {
+            preferences.edit()
+                .putString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, token.trim())
+                .putString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, secret.trim())
+                .putBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, autoTunnel)
+                .apply()
+        }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить настройки") }
+        Text("Токен хранится локально в настройках приложения и не выводится в журнал.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
