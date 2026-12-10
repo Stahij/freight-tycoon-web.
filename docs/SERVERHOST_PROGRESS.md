@@ -94,3 +94,15 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 ## Next concrete step
 
 Create an isolated Android ARM64 JNI proof-of-concept for the dual-licensed Rust Quick Tunnel crate, with ServerHost-specific JNI names and verifier initialization; compile it in CI before replacing `CloudflareTunnelManager`. Then add automated tests for WebSocket limits and ZIP import safety. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
+
+
+## Latest implementation update — 2026-12-11 (native tunnel build spike)
+
+- [x] Added a CI-only ARM64 Android native-library build step for the audited Rust crate, pinned to source repository commit `485e881417e96dad8675ad51cedc880c371d9fd7`.
+- [x] CI builds only the nested MIT OR Apache-2.0 Rust crate, not the GPL-3.0 Android sample wrapper.
+- [ ] Confirm the native crate cross-compiles successfully with Android NDK 27.2.12479018 and Rust 1.86.
+- [ ] Inspect the produced ELF ABI and verify the APK packages `libdl_cloudflare_quick_tunnel_v2.so`.
+- [ ] Implement ServerHost-owned JNI entrypoints and platform-verifier initialization; current sample JNI class names target GhostChat and must not be used as-is.
+- [ ] Run the native tunnel on the actual phone and verify public HTTPS reachability.
+
+This is a build proof-of-concept only. The existing Kotlin tunnel manager remains unchanged until the native library and JNI lifecycle are validated.
