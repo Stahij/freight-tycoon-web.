@@ -59,6 +59,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.serverhost.telemetry.DeviceTelemetry
+import com.example.serverhost.telemetry.DeviceTelemetrySnapshot
+import kotlinx.coroutines.delay
 import com.example.serverhost.service.HostStatus
 import com.example.serverhost.service.ServerHostRuntime
 import com.example.serverhost.service.ServerHostService
@@ -135,6 +138,14 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
     val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
     var port by remember { mutableStateOf(preferences.getInt(ServerHostServiceContract.KEY_PORT, ServerHostServiceContract.DEFAULT_PORT).toString()) }
     val publicUrl = (tunnelState as? TunnelState.Connected)?.publicUrl
+    var telemetry by remember { mutableStateOf<DeviceTelemetrySnapshot?>(null) }
+    LaunchedEffect(Unit) {
+        val collector = DeviceTelemetry(context, ServerLogBus())
+        while (true) {
+            telemetry = withContext(Dispatchers.IO) { collector.snapshot() }
+            delay(5_000)
+        }
+    }
     LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
@@ -214,6 +225,25 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
         item {
             Text("Папка сайта: files/www", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Проверка сервера: http://127.0.0.1:${ServerHostRuntime.localPort}/health", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("УСТРОЙСТВО", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val snapshot = telemetry
+                    if (snapshot == null) {
+                        Text("Сбор показателей…")
+                    } else {
+                        Text(snapshot.deviceModel, fontWeight = FontWeight.SemiBold)
+                        Text("Android ${snapshot.androidVersion} · API ${snapshot.sdkInt}")
+                        Text("Память приложения: ${snapshot.appMemoryUsedMb} / ${snapshot.appMemoryMaximumMb} МБ")
+                        Text("Свободная RAM: ${snapshot.systemMemoryAvailableMb} / ${snapshot.systemMemoryTotalMb} МБ")
+                        Text("Хранилище: ${snapshot.internalStorageFreeMb} / ${snapshot.internalStorageTotalMb} МБ свободно / всего")
+                        Text(if (snapshot.systemMemoryLow) "Система сообщает о низкой памяти" else "Системная память в норме",
+                            color = if (snapshot.systemMemoryLow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
         }
     }
 }
