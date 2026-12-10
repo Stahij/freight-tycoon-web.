@@ -1,39 +1,50 @@
 # ServerHost implementation checklist
 
 Working branch: `serverhost/android-hosting`  
-Protected scope: do not modify `main`.
+Protected scope: `main` has not been modified.
 
 ## Current stage
 
-Stage 4 — Web Root file management and device telemetry: source files added. Android app compilation is not yet verified because the Android Gradle application project from Stage 1 has not been integrated.
+Stage 1 — Android Gradle integration and first APK build. Project configuration, app module, Compose bootstrap activity, and GitHub Actions workflow are now committed. The first corrected CI runs are still executing; no successful APK artifact has been confirmed.
 
 ## Completed / present in branch
 
 - [x] Separate working branch `serverhost/android-hosting`.
-- [x] Ktor server-core module and its standalone CI workflow.
-- [x] Ktor static hosting, REST endpoints, WebSocket room manager, Telegram client, and shared log bus sources.
-- [x] Foreground service source with persistent notification and stop action.
-- [x] Cloudflare quick-tunnel manager source with download, version check, process lifecycle, and URL detection.
-- [x] Web Root file manager: list, create directory, delete, rename, canonical path containment.
-- [x] ZIP import with entry-count and expanded-size limits; rejects traversal paths and refuses overwrites.
-- [x] Device telemetry snapshot: app/system memory, process CPU time, Android/device metadata, and internal storage capacity.
+- [x] Android Gradle root settings and project build file.
+- [x] Gradle version catalog and Android app module configuration.
+- [x] Minimal Compose launcher activity and manifest registration.
+- [x] GitHub Actions workflow for Gradle configuration, debug APK assembly, and artifact upload.
+- [x] Ktor module wired as `:server-core` dependency in the Android app.
+- [x] Ktor source directory explicitly connected to its Gradle module.
+- [x] Kotlin plugin versions aligned between Android and standalone Ktor build.
+- [x] Removed unavailable `ktor-server-static-content-jvm` dependency; static hosting APIs remain supplied by Ktor server core.
+- [x] Added Google-hosted Maven Central mirror to reduce CI dependency-resolution failures.
+- [x] Stage 2 Ktor source files, Stage 3 service/tunnel source files, and Stage 4 Web Root/telemetry source files are present.
 
 ## Verified facts
 
-- [x] Standalone Kotlin server-core CI passed earlier (run 48641571928, commit 8ea309e4fe3f16949f5bf2492ba23373439c41af).
-- [x] Existing Android service/tunnel and Stage 4 sources are committed to this branch.
-- [ ] No successful Android APK build has been recorded.
+- [x] Android SDK setup action failure was traced to its default request for the obsolete SDK package `tools`; that action was removed in favor of the GitHub-hosted runner SDK.
+- [x] The first real Ktor compile exposed an invalid dependency coordinate. That dependency has been removed.
+- [x] A later Ktor compile attempt failed during dependency resolution because Maven Central returned HTTP 429 for Kotlin Gradle Plugin artifacts. A Google-hosted Maven Central mirror has since been added.
+- [ ] Ktor source compilation has not yet completed successfully.
+- [ ] Android Gradle configuration and `assembleDebug` have not yet completed successfully.
+- [ ] No APK artifact is available yet.
 - [ ] Cloudflare binary execution has not been verified on a physical Android device.
 - [ ] Telegram command handling and WebSocket client authentication are not complete.
 
+## Active CI runs
+
+- Kotlin Server Core CI: run 48644085245.
+- ServerHost Android APK: run 48644085244.
+
 ## Remaining work
 
-- [ ] Stage 1 integration: Android root Gradle settings/build files, version catalog, app Gradle module, Gradle wrapper, Android manifest/resources consistency, and GitHub Actions APK workflow.
-- [ ] Connect `android/server-core` to the Android app and reconcile actual constructor/API signatures.
-- [ ] Run Android debug build in GitHub Actions and fix compile errors before proceeding to release packaging.
+- [ ] Get the corrected Ktor compile CI to pass.
+- [ ] Get Android Gradle configuration and `assembleDebug` to pass; fix source or Gradle errors revealed by CI.
+- [ ] Confirm the debug APK artifact can be downloaded.
 - [ ] Stage 5: Compose Material 3 dashboard, navigation, ViewModels, file manager UI, telemetry UI, server/tunnel controls, settings, and logs.
 - [ ] Add tests for file manager path traversal, ZIP limits, overwrite prevention, and service lifecycle.
 
 ## Next concrete step
 
-Complete Stage 1 Gradle integration on this branch, wire the server-core module into the Android app, then run the first `assembleDebug` GitHub Actions build. Do not describe the Android service or file manager as compiled until that workflow passes.
+Inspect the two active CI runs, fix any actual compile/configuration errors, and only mark Stage 1 complete after the debug APK artifact is uploaded successfully.
