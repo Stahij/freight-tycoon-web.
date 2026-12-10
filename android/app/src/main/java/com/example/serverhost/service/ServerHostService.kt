@@ -104,7 +104,7 @@ class ServerHostService : Service() {
         serviceScope.launch {
             logs.events.collect { ServerHostRuntime.appendLog(it) }
         }
-        tunnel = CloudflareTunnelManager(filesDir, logs)
+        tunnel = CloudflareTunnelManager(this, filesDir, logs)
         createNotificationChannel()
         observeTunnelState()
     }
