@@ -6,9 +6,10 @@ import com.serverhost.core.telegram.TelegramBotClient
 import io.ktor.http.ContentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.call
 import io.ktor.server.application.ApplicationCallPipeline
 import io.ktor.server.application.install
-import io.ktor.server.engine.ApplicationEngine
+import io.ktor.server.engine.EmbeddedServer
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.ContentTransformationException
@@ -48,7 +49,7 @@ class KtorServerCore(
     val rooms: RoomManager = RoomManager(logs),
     private val telegramBot: TelegramBotClient? = null
 ) {
-    private var engine: ApplicationEngine? = null
+    private var engine: EmbeddedServer<*, *>? = null
     private val running = AtomicBoolean(false)
 
     @Synchronized
