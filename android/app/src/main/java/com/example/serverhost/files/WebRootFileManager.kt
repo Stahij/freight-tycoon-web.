@@ -94,6 +94,37 @@ class WebRootFileManager(
         return entry(destination)
     }
 
+    /** Copies one user-selected file into Web Root without overwriting an existing path. */
+    @Synchronized
+    fun importFile(sourceFile: File, destinationPath: String = ""): WebRootEntry {
+        if (!sourceFile.isFile || !sourceFile.canRead()) {
+            throw IOException("Source file is not readable")
+        }
+        val safeName = sourceFile.name
+        if (safeName.isBlank() || safeName == "." || safeName == ".." ||
+            '/' in safeName || '\\' in safeName
+        ) {
+            throw IOException("Invalid source file name")
+        }
+        val destination = resolve(destinationPath)
+        if (!destination.isDirectory) throw IOException("Destination directory does not exist")
+        val output = resolve(
+            root.toPath().relativize(destination.toPath()).resolve(safeName).toString()
+        )
+        if (output.exists()) throw IOException("A file with this name already exists")
+        val temporary = File(destination, ".$safeName.serverhost-tmp")
+        if (temporary.exists()) throw IOException("Temporary import file already exists")
+        try {
+            sourceFile.copyTo(temporary, overwrite = false)
+            if (!temporary.renameTo(output)) throw IOException("Cannot finalize imported file")
+        } catch (exception: Exception) {
+            temporary.delete()
+            throw exception
+        }
+        logs.info("files", "Imported file: ${safeLogPath(root.toPath().relativize(output.toPath()).toString())}")
+        return entry(output)
+    }
+
     /** Imports an archive into a destination directory without overwriting existing paths. */
     @Synchronized
     fun importZip(zipFile: File, destinationPath: String = ""): ZipImportResult {
