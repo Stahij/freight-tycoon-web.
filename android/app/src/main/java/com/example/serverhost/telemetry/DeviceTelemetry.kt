@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Debug
 import android.os.Process
 import com.serverhost.core.logging.ServerLogBus
-import java.util.concurrent.TimeUnit
 
 data class DeviceTelemetrySnapshot(
     val capturedAtEpochMs: Long,
@@ -19,7 +18,7 @@ data class DeviceTelemetrySnapshot(
     val systemMemoryTotalMb: Long,
     val systemMemoryLow: Boolean,
     val processCpuTimeMs: Long,
-    val processUptimeMs: Long,
+    val deviceUptimeMs: Long,
     val internalStorageFreeMb: Long,
     val internalStorageTotalMb: Long
 )
@@ -59,10 +58,7 @@ class DeviceTelemetry(
             systemMemoryTotalMb = memory.totalMem / (1024L * 1024L),
             systemMemoryLow = memory.lowMemory,
             processCpuTimeMs = Process.getElapsedCpuTime(),
-            processUptimeMs = TimeUnit.MILLISECONDS.convert(
-                android.os.SystemClock.elapsedRealtime(),
-                TimeUnit.MILLISECONDS
-            ),
+            deviceUptimeMs = android.os.SystemClock.elapsedRealtime(),
             internalStorageFreeMb = dataDirectory.usableSpace / (1024L * 1024L),
             internalStorageTotalMb = dataDirectory.totalSpace / (1024L * 1024L)
         )
