@@ -117,3 +117,13 @@ This is a build proof-of-concept only. The existing Kotlin tunnel manager remain
 - [ ] Re-run Android CI and verify NDK installation, Rust toolchain, ARM64 native library build, APK packaging and artifact upload.
 
 The failure was CI environment setup, not a Kotlin or application test failure. Native tunnel integration remains unverified.
+
+
+## Second Android CI failure diagnosis — 2026-12-11
+
+- [x] Android SDK/NDK setup and Rust/cargo-ndk installation now pass; Gradle configuration and Ktor tests pass.
+- [x] Diagnosed native-build step failure: `cargo-ndk` invoked Cargo metadata from the ServerHost repository root, so Cargo could not find a root `Cargo.toml` despite the external crate manifest path argument.
+- [x] Changed the workflow to enter the pinned third-party Rust crate directory before invoking `cargo ndk`; output path is now absolute under this repository's Android `jniLibs` directory.
+- [ ] Verify that the native crate actually compiles for `arm64-v8a`; inspect the produced shared library and APK packaging in the next CI run.
+
+This correction addresses the working-directory failure only. It does not yet prove native-library compatibility or tunnel runtime behavior.
