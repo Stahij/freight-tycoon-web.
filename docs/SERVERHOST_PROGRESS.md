@@ -5,7 +5,7 @@ Protected scope: `main` has not been modified.
 
 ## Current stage
 
-Stage 1 — Android Gradle integration and first APK build. Project configuration, app module, Compose bootstrap activity, and GitHub Actions workflow are now committed. The first corrected CI runs are still executing; no successful APK artifact has been confirmed.
+Stage 1 — Android Gradle integration and first APK build. Project configuration and app module are in place. The APK workflow now reaches Kotlin compilation; the latest failure was a Kotlin property/function typo in ServerHostService.kt. That typo has been fixed in commit 5dd1d7c72c6e3c4962f9f6a18abd6fb7cb9fe02f. The new APK run must pass and upload its artifact before Stage 1 is complete.
 
 ## Completed / present in branch
 
@@ -27,20 +27,20 @@ Stage 1 — Android Gradle integration and first APK build. Project configuratio
 - [x] Android SDK setup action failure was traced to its default request for the obsolete SDK package `tools`; that action was removed in favor of the GitHub-hosted runner SDK.
 - [x] The first real Ktor compile exposed an invalid dependency coordinate. That dependency has been removed.
 - [x] A later Ktor compile attempt failed during dependency resolution because Maven Central returned HTTP 429 for Kotlin Gradle Plugin artifacts. A Google-hosted Maven Central mirror has since been added.
-- [ ] Ktor source compilation has not yet completed successfully.
-- [ ] Android Gradle configuration and `assembleDebug` have not yet completed successfully.
+- [x] Standalone Ktor Server Core CI passed (run 48645449106); the APK workflow also reached and passed `:server-core:compileKotlin`.
+- [ ] Android app compilation and `assembleDebug` have not yet completed successfully; run 48646343267 failed at `ServerHostService.kt:162` because `update.keys()` invoked a property as a function. Fixed to `update.keys` in commit 5dd1d7c.
 - [ ] No APK artifact is available yet.
 - [ ] Cloudflare binary execution has not been verified on a physical Android device.
 - [ ] Telegram command handling and WebSocket client authentication are not complete.
 
-## Active CI runs
+## Latest CI results
 
-- Kotlin Server Core CI: run 48644398444 (latest compile attempt).
-- ServerHost Android APK: run 48644398445 (latest APK attempt).
+- Kotlin Server Core CI: run 48645449106 — passed.
+- ServerHost Android APK: run 48646343267 — failed at `:app:compileDebugKotlin` on the `update.keys()` typo; Gradle configuration and `:server-core:compileKotlin` passed.
+- Fix committed: `5dd1d7c72c6e3c4962f9f6a18abd6fb7cb9fe02f`; the follow-up APK run is expected from this commit and must be checked.
 
 ## Remaining work
 
-- [ ] Get the corrected Ktor compile CI to pass.
 - [ ] Get Android Gradle configuration and `assembleDebug` to pass; fix source or Gradle errors revealed by CI.
 - [ ] Confirm the debug APK artifact can be downloaded.
 - [ ] Stage 5: Compose Material 3 dashboard, navigation, ViewModels, file manager UI, telemetry UI, server/tunnel controls, settings, and logs.
@@ -48,4 +48,4 @@ Stage 1 — Android Gradle integration and first APK build. Project configuratio
 
 ## Next concrete step
 
-Inspect the two active CI runs, fix any actual compile/configuration errors, and only mark Stage 1 complete after the debug APK artifact is uploaded successfully.
+Check the APK workflow triggered by commit 5dd1d7c; inspect and fix any new compile/build errors. Only mark Stage 1 complete after the debug APK artifact is uploaded successfully.
