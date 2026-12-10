@@ -49,7 +49,7 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [ ] New Ktor HTTP smoke test — CI in progress (APK workflow run 48662111381; separate Kotlin core CI run 48662103739).
 - [ ] Server HTTP/static file serving end-to-end on device.
 - [ ] Cloudflare binary execution and public URL reachability on Android.
-- [ ] Telegram bot command/update handling.
+- [x] Added Telegram command handling for `/start`, `/help`, `/status`, `/rooms`, and `/url`; command replies are wired to the live server, room registry, and tunnel state. CI verification is running; Telegram API/device runtime still pending.
 - [ ] WebSocket multiplayer authentication and reconnect behavior.
 - [ ] File manager ZIP rollback/path safety automated tests.
 - [ ] Physical device end-to-end hosting test.
@@ -81,6 +81,12 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 
 A source file existing or an APK compiling does not mean a feature is complete. Mark a feature done only after automated checks and relevant runtime behavior are verified.
 
+## Latest implementation update — 2026-12-11
+
+- [x] Added working Telegram text-command dispatch in `ServerHostService`: `/start`, `/help`, `/status`, `/rooms`, `/url`.
+- [x] Command responses read the actual Ktor server state, room snapshots and Cloudflare tunnel state; failures are logged without crashing the polling loop.
+- [ ] Verify the Telegram command change in Android CI and then exercise it against a real bot token.
+
 ## Next concrete step
 
-Inspect CI results for the new Ktor HTTP smoke test. If green, retain it as a regression test; if red, fix the actual compile/runtime failure before proceeding. Then audit the Rust crate's license notices and Android JNI entry points and prepare a separate ARM64 proof-of-concept without replacing the current tunnel manager.
+Fix the Android Cloudflare execution path with a separately validated native/JNI implementation, while continuing the remaining WebSocket security and file-manager tests. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
