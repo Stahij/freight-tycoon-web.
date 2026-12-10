@@ -30,6 +30,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.File
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 
 class ServerHostService : Service() {
 
@@ -175,7 +179,7 @@ class ServerHostService : Service() {
                     token = it,
                     logs = logs,
                     onUpdate = { update ->
-                        logs.info("telegram", "Update received: ${update.keys.asSequence().joinToString()}")
+                        handleTelegramUpdate(update)
                     }
                 )
             }
@@ -221,6 +225,89 @@ class ServerHostService : Service() {
             ServerHostRuntime.setHostStatus(HostStatus.ERROR, currentPort)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
+        }
+    }
+
+    private suspend fun handleTelegramUpdate(update: JsonObject) {
+        val message = update["message"]?.let {
+            runCatching { it.jsonObject }.getOrNull()
+        } ?: return
+        val chatId = message["chat"]?.let { chat ->
+            runCatching { chat.jsonObject["id"]?.jsonPrimitive?.contentOrNull }.getOrNull()
+        } ?: return
+        val text = message["text"]?.let {
+            runCatching { it.jsonPrimitive.contentOrNull }.getOrNull()
+        }?.trim().orEmpty()
+
+        if (!text.startsWith("/")) return
+
+        val command = text.substringBefore(' ')
+            .substringBefore('@')
+            .lowercase()
+
+        val reply = when (command) {
+            "/start", "/help" -> """
+                ServerHost управляет игровым сервером на этом телефоне.
+
+                /status — состояние HTTP-хоста
+                /rooms — игровые комнаты и подключения
+                /url — публичная HTTPS-ссылка
+                /help — список команд
+            """.trimIndent()
+
+            "/status" -> {
+                val running = server?.isRunning() == true
+                val tunnelState = tunnel?.state?.value
+                buildString {
+                    appendLine(if (running) "🟢 Сервер работает" else "🔴 Сервер остановлен")
+                    appendLine("Локальный адрес: http://127.0.0.1:$currentPort")
+                    append("HTTPS: ")
+                    append(
+                        when (tunnelState) {
+                            is TunnelState.Connected -> "подключён"
+                            is TunnelState.Downloading, is TunnelState.Starting -> "подключается"
+                            is TunnelState.Failed -> "ошибка"
+                            else -> "не запущен"
+                        }
+                    )
+                }
+            }
+
+            "/rooms" -> {
+                val rooms = server?.rooms?.snapshot().orEmpty()
+                if (rooms.isEmpty()) {
+                    "Сейчас нет активных игровых комнат."
+                } else {
+                    buildString {
+                        appendLine("Активные комнаты:")
+                        rooms.take(30).forEach { room ->
+                            appendLine("• ${room.roomId}: ${room.connections} подключ.")
+                        }
+                        if (rooms.size > 30) append("Показаны первые 30 из ${rooms.size}.")
+                    }
+                }
+            }
+
+            "/url" -> {
+                val state = tunnel?.state?.value
+                if (state is TunnelState.Connected) {
+                    "Публичный адрес: ${state.publicUrl}"
+                } else {
+                    "HTTPS-туннель не подключён. Сначала запусти сервер и Cloudflare Tunnel в приложении."
+                }
+            }
+
+            else -> "Неизвестная команда. Напиши /help."
+        }
+
+        try {
+            bot?.sendMessage(chatId, reply)
+            logs.info("telegram", "Command processed: $command")
+        } catch (exception: Exception) {
+            logs.error(
+                "telegram",
+                "Command $command failed: ${exception.message ?: exception::class.simpleName}"
+            )
         }
     }
 
