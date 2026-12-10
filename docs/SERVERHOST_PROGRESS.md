@@ -11,6 +11,13 @@ Deliver a complete Android hosting application capable of serving Freight Tycoon
 
 Stage 2 — Functional Android control panel and service integration: IN PROGRESS.
 
+## Device feedback — 2026-12-11
+
+- [x] User reported that installed app displays only “ServerHost / Android host foundation” and no navigation.
+- [x] Inspected source at APK build commit `24df04a8447e3e0efd399c6dc90ca02833ca1661`: `MainActivity` contains Compose dashboard and bottom navigation for Overview, Files, Logs and Settings.
+- [x] Inspected the delivered APK at `/mnt/data/serverhost_apk/app-debug.apk`: DEX contains dashboard strings including “Локальный игровой хост” and “СОСТОЯНИЕ ХОСТА”; it does not contain the literal “Android host foundation” seen in the screenshot. This indicates the screenshot is not showing the delivered APK contents, or the installed app/package was not updated to that artifact. Root cause is not yet confirmed.
+- [ ] Produce a uniquely identifiable build (`versionCode 2`, `versionName 0.2.0`) and verify the artifact contents before asking for another device check.
+
 ## Completed in source
 
 - [x] Dedicated branch `serverhost/android-hosting`; main untouched.
