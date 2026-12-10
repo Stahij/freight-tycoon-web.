@@ -69,15 +69,29 @@ jobs:
           git clone https://github.com/ai-tech-db/cloudflare-quick-tunnel-android.git /tmp/quick-tunnel
           git -C /tmp/quick-tunnel checkout 485e881417e96dad8675ad51cedc880c371d9fd7
           cd /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2
+          cp "$GITHUB_WORKSPACE/android/app/src/main/cpp/qttunnel_jni.c" ./qttunnel_jni.c
+          printf '\\n[build-dependencies]\\ncc = "1"\\n' >> Cargo.toml
+          cat > build.rs <<'EOF'
+          fn main() {
+              cc::Build::new()
+                  .file("qttunnel_jni.c")
+                  .flag("-std=c11")
+                  .compile("qttunnel_jni");
+          }
+          EOF
+          sed -i 's/Java_com_aitechdb_ghostchat_MainActivity_initRustlsPlatformVerifier/Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_initRustlsPlatformVerifier/' src/lib.rs
           cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs" build --release
+          readelf -h "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so" | grep -E 'Class:|Machine:'
 
       - name: Assemble debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
 
-      - name: Verify APK output
+      - name: Verify APK output and native JNI library
         working-directory: android
-        run: test -s app/build/outputs/apk/debug/app-debug.apk
+        run: |
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so'
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
