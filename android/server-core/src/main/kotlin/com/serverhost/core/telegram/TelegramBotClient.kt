@@ -19,6 +19,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -103,8 +104,8 @@ class TelegramBotClient(
         require(text.isNotBlank()) { "Telegram message text is required." }
 
         val payload = buildJsonObject {
-            put("chat_id", chatId)
-            put("text", text.take(4_000))
+            put("chat_id", JsonPrimitive(chatId))
+            put("text", JsonPrimitive(text.take(4_000)))
 
             if (!miniAppUrl.isNullOrBlank()) {
                 put(
@@ -117,11 +118,11 @@ class TelegramBotClient(
                                     buildJsonArray {
                                         add(
                                             buildJsonObject {
-                                                put("text", "Open Mini App")
+                                                put("text", JsonPrimitive("Open Mini App"))
                                                 put(
                                                     "web_app",
                                                     buildJsonObject {
-                                                        put("url", miniAppUrl)
+                                                        put("url", JsonPrimitive(miniAppUrl))
                                                     }
                                                 )
                                             }
@@ -150,13 +151,13 @@ class TelegramBotClient(
         }
 
         val payload = buildJsonObject {
-            put("url", webhookUrl)
-            put("secret_token", secretToken)
+            put("url", JsonPrimitive(webhookUrl))
+            put("secret_token", JsonPrimitive(secretToken))
             put(
                 "allowed_updates",
                 buildJsonArray {
-                    add("message")
-                    add("callback_query")
+                    add(JsonPrimitive("message"))
+                    add(JsonPrimitive("callback_query"))
                 }
             )
         }
@@ -167,12 +168,12 @@ class TelegramBotClient(
 
     private suspend fun getUpdates(offset: Long?): List<JsonObject> {
         val payload = buildJsonObject {
-            put("timeout", 25)
+            put("timeout", JsonPrimitive(25))
             put("allowed_updates", buildJsonArray {
                 add("message")
                 add("callback_query")
             })
-            if (offset != null) put("offset", offset)
+            if (offset != null) put("offset", JsonPrimitive(offset))
         }
 
         val result = callApi("getUpdates", payload)
