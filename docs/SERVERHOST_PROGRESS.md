@@ -127,3 +127,14 @@ The failure was CI environment setup, not a Kotlin or application test failure. 
 - [ ] Verify that the native crate actually compiles for `arm64-v8a`; inspect the produced shared library and APK packaging in the next CI run.
 
 This correction addresses the working-directory failure only. It does not yet prove native-library compatibility or tunnel runtime behavior.
+
+
+## Third Android CI failure diagnosis — 2026-12-11
+
+- [x] Confirmed Android SDK/NDK setup, Rust installation, Gradle configuration, Ktor tests, and Freight Tycoon web checks pass.
+- [x] Diagnosed native crate build failure from run 48670724096: the pinned Rust 1.86 toolchain is older than the currently resolved transitive dependencies require. Cargo reports encoding_rs and ICU 2.x require Rust 1.88, while uuid 1.29.3 requires Rust 1.89.
+- [x] Raised the CI Rust toolchain to 1.89.0, the minimum version explicitly required by the reported dependency set; this does not alter the third-party source or app implementation.
+- [ ] Re-run the ARM64 native build; then verify ELF architecture and APK packaging.
+- [ ] Continue with ServerHost-specific JNI and physical-device tunnel validation only after the native library builds successfully.
+
+The failed run did not reach APK assembly. The web checks are green; the Android workflow is blocked only at the Rust dependency/toolchain compatibility step.
