@@ -58,8 +58,8 @@ jobs:
 
       - name: Install Rust and cargo-ndk
         run: |
-          rustup toolchain install 1.86.0 --profile minimal
-          rustup default 1.86.0
+          rustup toolchain install 1.89.0 --profile minimal
+          rustup default 1.89.0
           rustup target add aarch64-linux-android
           sdkmanager "ndk;27.2.12479018"
           cargo install cargo-ndk --locked
