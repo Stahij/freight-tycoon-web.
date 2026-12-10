@@ -37,6 +37,7 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [x] Multi-file upload through Android document picker; collision-safe import that refuses overwrite.
 - [x] Dashboard device telemetry cards: app memory, system RAM, internal storage and Android/device information; periodic snapshots do not spam the event log.
 - [x] Serialized foreground-service start/stop/tunnel lifecycle commands with a Mutex to prevent overlapping operations.
+- [x] Added a Ktor integration smoke test that starts the real CIO server, requests the Web Root `/` and `/api/health/live`, and checks status/body.
 
 ## Verification
 
@@ -45,6 +46,7 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [x] Dashboard-only build commit `d0c801d53f3e57264af5c9a34655d835acbdf984` passed Android CI (run 48650882767).
 - [x] Latest full Android build at commit `9b947ec7efb3732335f6fb99ff2930ea588e2db8` passed (APK workflow run 48655145070).
 - [x] Freight Tycoon checks at the same commit passed (run 48655145108).
+- [ ] New Ktor HTTP smoke test — CI in progress (APK workflow run 48662111381; separate Kotlin core CI run 48662103739).
 - [ ] Server HTTP/static file serving end-to-end on device.
 - [ ] Cloudflare binary execution and public URL reachability on Android.
 - [ ] Telegram bot command/update handling.
@@ -58,18 +60,19 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [x] Physical device evidence confirms this location/launch approach fails with Android `error=13: Permission denied`; changing POSIX executable bits alone has not solved it.
 - [x] External Android implementation research identifies app-data `filesDir` no-exec/W^X restrictions and packages executable payloads under `jniLibs`, extracted to `nativeLibraryDir`, as one workaround. This is a candidate fix, not yet validated in this app.
 - [x] Identified a second independent risk: stock Linux Go `cloudflared` may fail DNS on non-root Android because its resolver expects `/etc/resolv.conf` and can fall back to localhost port 53. Fixing file execution alone would not prove a working tunnel.
-- [x] Reviewed an Android-specific Rust/QUIC Quick Tunnel project as a possible alternative. Its repository is GPL-3.0; do not copy or integrate its code into this project without an explicit license compatibility decision. Its Rust subproject carries separate dual-license files, but the whole-repository licensing and dependency provenance need review before reuse.
+- [x] Reviewed an Android-specific Rust/QUIC Quick Tunnel project as a possible alternative. Its wrapper repository is GPL-3.0; the Rust crate subdirectory declares MIT OR Apache-2.0 and has separate license files. Reuse requires auditing dependency provenance and notices; do not copy the wrapper project wholesale.
+- [x] Confirmed Android NDK supports ARM64 and that `cargo-ndk` can emit native libraries into Android's `jniLibs` layout. This is a build path, not proof that this crate compiles or works in this app.
 - [ ] Establish the phone's actual supported ABI(s) from device evidence; do not infer ABI from marketing chipset alone.
-- [ ] Choose and validate a legally compatible Android tunnel implementation that solves both executable launch and Android DNS.
-- [ ] Add a reproducible CI build/package step for the selected native payload; verify APK ABI contents and checksum.
-- [ ] Validate tunnel connection, public URL, HTTP response and clean shutdown on the phone.
+- [ ] Audit the Rust crate source, dependency licenses/notices and JNI API before adopting it.
+- [ ] Build an isolated ARM64 JNI proof-of-concept; do not yet replace the existing tunnel manager.
+- [ ] Validate Quick Tunnel connection, public URL, HTTP response and clean shutdown on the phone.
 
 ## Remaining product work
 
 - [ ] Validate and harden Android service lifecycle, notification actions and process recovery.
 - [ ] Complete Telegram update processing and actual bot commands; logging update keys is not sufficient.
 - [ ] Complete WebSocket client authentication, room lifecycle, validation and reconnect.
-- [ ] Add automated tests for file manager, ZIP limits/rollback, Ktor routes, room handling and service lifecycle.
+- [ ] Add automated tests for file manager, ZIP limits/rollback, room handling and service lifecycle.
 - [ ] Add file upload progress, storage/error handling and operational feedback for large game archives.
 - [ ] Run full CI and inspect build/test results; fix all failures.
 - [ ] Produce fresh APK and perform device acceptance: start host → upload game files → serve a test page → open it through public HTTPS URL from an external client → stop host cleanly.
@@ -80,4 +83,4 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 
 ## Next concrete step
 
-Inspect the Rust Quick Tunnel project's Android JNI interface, protocol status, dependency and license boundaries, then decide whether to build a small isolated proof-of-concept for ARM64. In parallel, add/execute a local Ktor HTTP smoke test. Do not change the tunnel implementation until both the Android execution and DNS/protocol requirements are understood.
+Inspect CI results for the new Ktor HTTP smoke test. If green, retain it as a regression test; if red, fix the actual compile/runtime failure before proceeding. Then audit the Rust crate's license notices and Android JNI entry points and prepare a separate ARM64 proof-of-concept without replacing the current tunnel manager.
