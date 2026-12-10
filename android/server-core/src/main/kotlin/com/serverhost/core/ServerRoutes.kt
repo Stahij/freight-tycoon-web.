@@ -146,7 +146,17 @@ internal fun Application.configureServerRoutes(
                 ?.take(64)
                 ?: UUID.randomUUID().toString()
 
-            rooms.join(roomId, this)
+            try {
+                rooms.join(roomId, this)
+            } catch (exception: IllegalStateException) {
+                close(
+                    CloseReason(
+                        CloseReason.Codes.TRY_AGAIN_LATER,
+                        exception.message?.take(120) ?: "Room capacity reached"
+                    )
+                )
+                return@webSocket
+            }
 
             try {
                 send(
