@@ -5,7 +5,6 @@ import android.content.Context
 import android.os.Build
 import android.os.Debug
 import android.os.Process
-import com.serverhost.core.logging.ServerLogBus
 
 data class DeviceTelemetrySnapshot(
     val capturedAtEpochMs: Long,
@@ -27,10 +26,7 @@ data class DeviceTelemetrySnapshot(
  * Lightweight, read-only telemetry for the local dashboard.
  * Does not collect identifiers, location, installed-app inventory, or network payloads.
  */
-class DeviceTelemetry(
-    context: Context,
-    private val logs: ServerLogBus
-) {
+class DeviceTelemetry(context: Context) {
     private val appContext = context.applicationContext
     private val activityManager =
         appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
@@ -63,12 +59,6 @@ class DeviceTelemetry(
             internalStorageTotalMb = dataDirectory.totalSpace / (1024L * 1024L)
         )
 
-        logs.info(
-            "telemetry",
-            "Snapshot captured: app=${snapshot.appMemoryUsedMb}MB, " +
-                "freeStorage=${snapshot.internalStorageFreeMb}MB, " +
-                "systemAvailable=${snapshot.systemMemoryAvailableMb}MB"
-        )
         return snapshot
     }
 }
