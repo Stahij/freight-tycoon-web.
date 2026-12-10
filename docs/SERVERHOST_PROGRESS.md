@@ -19,6 +19,7 @@ Stage 1 — Android Gradle integration and first APK build. Project configuratio
 - [x] Kotlin plugin versions aligned between Android and standalone Ktor build.
 - [x] Removed unavailable `ktor-server-static-content-jvm` dependency; static hosting APIs remain supplied by Ktor server core.
 - [x] Added Google-hosted Maven Central mirror to reduce CI dependency-resolution failures.
+- [x] Fixed the first compiler-reported Ktor API/type errors in server startup, request pipeline access, WebSocket close calls, and Telegram JSON construction.
 - [x] Stage 2 Ktor source files, Stage 3 service/tunnel source files, and Stage 4 Web Root/telemetry source files are present.
 
 ## Verified facts
@@ -34,8 +35,8 @@ Stage 1 — Android Gradle integration and first APK build. Project configuratio
 
 ## Active CI runs
 
-- Kotlin Server Core CI: run 48644085245.
-- ServerHost Android APK: run 48644085244.
+- Kotlin Server Core CI: run 48644398444 (latest compile attempt).
+- ServerHost Android APK: run 48644398445 (latest APK attempt).
 
 ## Remaining work
 
