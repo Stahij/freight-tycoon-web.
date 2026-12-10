@@ -8,6 +8,16 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import com.serverhost.core.logging.ServerLogBus
+import com.example.serverhost.files.WebRootFileManager
+import com.example.serverhost.files.WebRootEntry
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.clickable
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -210,13 +220,158 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
 
 @Composable
 private fun FilesComingSoon(modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val context = LocalContext.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val manager = remember(context) {
+        WebRootFileManager(java.io.File(context.filesDir, "www"), ServerLogBus())
+    }
+    var currentPath by remember { mutableStateOf("") }
+    var entries by remember { mutableStateOf<List<WebRootEntry>>(emptyList()) }
+    var folderName by remember { mutableStateOf("") }
+    var renameTarget by remember { mutableStateOf<String?>(null) }
+    var renameValue by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    fun refresh() {
+        scope.launch {
+            busy = true
+            runCatching { withContext(Dispatchers.IO) { manager.list(currentPath) } }
+                .onSuccess { entries = it; message = "" }
+                .onFailure { message = it.message ?: "Не удалось прочитать папку" }
+            busy = false
+        }
+    }
+
+    val zipPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val temp = java.io.File(context.cacheDir, "serverhost-import-${System.currentTimeMillis()}.zip")
+                    try {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            temp.outputStream().use { output -> input.copyTo(output) }
+                        } ?: error("Не удалось открыть выбранный файл")
+                        manager.importZip(temp, currentPath)
+                    } finally {
+                        temp.delete()
+                    }
+                }
+            }.onSuccess { result ->
+                message = "Импортировано: ${result.importedFiles} файлов, ${result.importedDirectories} папок"
+                refresh()
+            }.onFailure { message = it.message ?: "Ошибка импорта ZIP" }
+            busy = false
+        }
+    }
+
+    LaunchedEffect(currentPath) { refresh() }
+
+    Column(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Файлы сайта", style = MaterialTheme.typography.headlineSmall)
-        Text("Web Root: files/www", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Файловый менеджер и импорт ZIP подключаются следующим блоком работ. Сервер уже раздаёт содержимое этой папки.")
+        Text(if (currentPath.isBlank()) "/files/www" else "/files/www/$currentPath",
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
+                enabled = currentPath.isNotBlank()
+            ) { Text("Назад") }
+            OutlinedButton(
+                onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }
+            ) { Text("Импорт ZIP") }
+            OutlinedButton(onClick = { refresh() }) { Text("Обновить") }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(
+                value = folderName,
+                onValueChange = { folderName = it },
+                label = { Text("Новая папка") },
+                modifier = Modifier.weight(1f),
+                singleLine = true
+            )
+            Button(onClick = {
+                val name = folderName.trim()
+                if (name.isNotEmpty() && '/' !in name && '\\' !in name) {
+                    val target = listOf(currentPath, name).filter { it.isNotBlank() }.joinToString("/")
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { manager.createDirectory(target) } }
+                            .onSuccess { folderName = ""; refresh() }
+                            .onFailure { message = it.message ?: "Ошибка создания папки" }
+                    }
+                }
+            }) { Text("Создать") }
+        }
+        if (renameTarget != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = renameValue,
+                    onValueChange = { renameValue = it },
+                    label = { Text("Новое имя") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true
+                )
+                Button(onClick = {
+                    val target = renameTarget ?: return@Button
+                    scope.launch {
+                        runCatching { withContext(Dispatchers.IO) { manager.rename(target, renameValue.trim()) } }
+                            .onSuccess { renameTarget = null; renameValue = ""; refresh() }
+                            .onFailure { message = it.message ?: "Ошибка переименования" }
+                    }
+                }) { Text("Сохранить") }
+                OutlinedButton(onClick = { renameTarget = null }) { Text("Отмена") }
+            }
+        }
+        if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
+        if (busy) Text("Выполняется операция…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (entries.isEmpty() && !busy) item {
+                Text("Папка пуста", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(entries, key = { it.relativePath }) { entry ->
+                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Column(
+                            Modifier.weight(1f).clickable(enabled = entry.isDirectory) {
+                                currentPath = entry.relativePath
+                            }
+                        ) {
+                            Text(
+                                (if (entry.isDirectory) "📁 " else "📄 ") + entry.name,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                if (entry.isDirectory) "Папка" else "${entry.sizeBytes} байт",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(onClick = {
+                            renameTarget = entry.relativePath
+                            renameValue = entry.name
+                        }) { Text("Имя") }
+                        OutlinedButton(onClick = {
+                            scope.launch {
+                                runCatching {
+                                    withContext(Dispatchers.IO) {
+                                        manager.delete(entry.relativePath, recursive = true)
+                                    }
+                                }.onSuccess { refresh() }
+                                    .onFailure { message = it.message ?: "Ошибка удаления" }
+                            }
+                        }) { Text("Удалить") }
+                    }
+                }
+            }
+        }
     }
 }
-
 @Composable
 private fun LogsScreen(modifier: Modifier = Modifier) {
     val logs by ServerHostRuntime.logs.collectAsState()
