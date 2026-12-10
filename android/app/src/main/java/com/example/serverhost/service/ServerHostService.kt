@@ -94,6 +94,9 @@ class ServerHostService : Service() {
     override fun onCreate() {
         super.onCreate()
         logs = ServerLogBus()
+        serviceScope.launch {
+            logs.events.collect { ServerHostRuntime.appendLog(it) }
+        }
         tunnel = CloudflareTunnelManager(filesDir, logs)
         createNotificationChannel()
         observeTunnelState()
@@ -119,6 +122,7 @@ class ServerHostService : Service() {
             ACTION_START, null -> {
                 currentPort = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT)
                     ?: DEFAULT_PORT
+                ServerHostRuntime.setHostStatus(HostStatus.STARTING, currentPort)
 
                 try {
                     enterForeground()
@@ -142,6 +146,7 @@ class ServerHostService : Service() {
             return
         }
 
+        ServerHostRuntime.setHostStatus(HostStatus.STARTING, currentPort)
         acquireLocks()
         var candidateBot: TelegramBotClient? = null
 
@@ -178,11 +183,13 @@ class ServerHostService : Service() {
             if (!core.start()) {
                 candidateBot?.close()
                 releaseLocks()
+                ServerHostRuntime.setHostStatus(HostStatus.ERROR, currentPort)
                 return
             }
 
             bot = candidateBot
             server = core
+            ServerHostRuntime.setHostStatus(HostStatus.RUNNING, currentPort)
             candidateBot?.startLongPolling(serviceScope)
 
             updateNotification("Server running on port $currentPort")
@@ -200,6 +207,7 @@ class ServerHostService : Service() {
             server?.stop()
             server = null
             releaseLocks()
+            ServerHostRuntime.setHostStatus(HostStatus.ERROR, currentPort)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
         }
@@ -229,6 +237,7 @@ class ServerHostService : Service() {
             server?.stop()
             server = null
             logs.info("service", "Server service stopped")
+            ServerHostRuntime.setHostStatus(HostStatus.STOPPED, currentPort)
         } finally {
             releaseLocks()
             stopForeground(STOP_FOREGROUND_REMOVE)
@@ -344,6 +353,7 @@ class ServerHostService : Service() {
     private fun observeTunnelState() {
         serviceScope.launch {
             tunnel?.state?.collect { state ->
+                ServerHostRuntime.setTunnelState(state)
                 when (state) {
                     is TunnelState.Connected ->
                         updateNotification("HTTPS tunnel active")
@@ -367,6 +377,7 @@ class ServerHostService : Service() {
         bot = null
         runCatching { server?.stop() }
         server = null
+        ServerHostRuntime.setHostStatus(HostStatus.STOPPED, currentPort)
         releaseLocks()
         serviceScope.cancel()
         super.onDestroy()
