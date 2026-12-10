@@ -24,14 +24,15 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [x] Web Root browser with folder navigation, create folder, rename, recursive delete.
 - [x] ZIP import through Android document picker, with manager-side traversal/entry/expanded-size protections.
 - [x] Multi-file upload through Android document picker; collision-safe import that refuses overwrite.
-- [x] Dashboard device telemetry cards: app memory, system RAM, internal storage and Android/device information.
+- [x] Dashboard device telemetry cards: app memory, system RAM, internal storage and Android/device information; periodic snapshots do not spam the event log.
+- [x] Serialized foreground-service start/stop/tunnel lifecycle commands with a Mutex to prevent overlapping operations.
 
 ## Verification
 
 - [x] Earlier Ktor CI passed (run 48645449106).
 - [x] Earlier Android APK build passed (run 48647499496), but that APK contained only a placeholder.
 - [x] Dashboard-only build commit `d0c801d53f3e57264af5c9a34655d835acbdf984` passed Android CI (run 48650882767).
-- [ ] Latest full Android build including Web Root UI, multi-file upload and telemetry — pending/needs confirmation.
+- [ ] Latest full Android build including Web Root UI, multi-file upload, telemetry and lifecycle serialization — pending CI.
 - [ ] Server HTTP/static file serving end-to-end on device.
 - [ ] Cloudflare binary execution and public URL reachability on Android.
 - [ ] Telegram bot command/update handling.
@@ -56,4 +57,4 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 
 ## Next concrete step
 
-Confirm the latest Android CI for the current source. Fix compilation/test failures first. Then audit and harden the Android foreground service and Cloudflare runtime on the target ARM device.
+Confirm latest Android CI. Then continue Cloudflare compatibility investigation and service lifecycle tests; physical Android validation is still required before calling hosting operational.
