@@ -51,6 +51,23 @@ jobs:
         working-directory: android
         run: gradle --no-daemon :server-core:test
 
+      - name: Set up Android SDK and NDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Rust and cargo-ndk
+        run: |
+          rustup toolchain install 1.86.0 --profile minimal
+          rustup default 1.86.0
+          rustup target add aarch64-linux-android
+          sdkmanager "ndk;27.2.12479018"
+          cargo install cargo-ndk --locked
+
+      - name: Build audited ARM64 Quick Tunnel native library
+        run: |
+          git clone https://github.com/ai-tech-db/cloudflare-quick-tunnel-android.git /tmp/quick-tunnel
+          git -C /tmp/quick-tunnel checkout 485e881417e96dad8675ad51cedc880c371d9fd7
+          cargo ndk -t arm64-v8a -o android/app/src/main/jniLibs build --manifest-path /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2/Cargo.toml --release
+
       - name: Assemble debug APK
         working-directory: android
         run: gradle --no-daemon :app:assembleDebug
