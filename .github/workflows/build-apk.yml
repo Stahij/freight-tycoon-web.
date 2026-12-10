@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: serverhost-android-${{ github.ref }}
+  group: serverhost-android-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -70,7 +70,7 @@ jobs:
           git -C /tmp/quick-tunnel checkout 485e881417e96dad8675ad51cedc880c371d9fd7
           cd /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2
           cp "$GITHUB_WORKSPACE/android/app/src/main/cpp/qttunnel_jni.c" ./qttunnel_jni.c
-          printf '\\n[build-dependencies]\\ncc = "1"\\n' >> Cargo.toml
+          printf '\n[build-dependencies]\ncc = "1"\n' >> Cargo.toml
           cat > build.rs <<'EOF'
           fn main() {
               cc::Build::new()
