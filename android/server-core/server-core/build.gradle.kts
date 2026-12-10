@@ -22,7 +22,6 @@ dependencies {
     implementation("io.ktor:ktor-server-content-negotiation-jvm:3.6.2")
     implementation("io.ktor:ktor-server-status-pages-jvm:3.6.2")
     implementation("io.ktor:ktor-server-call-logging-jvm:3.6.2")
-    implementation("io.ktor:ktor-server-static-content-jvm:3.6.2")
 
     implementation("io.ktor:ktor-client-core-jvm:3.6.2")
     implementation("io.ktor:ktor-client-cio-jvm:3.6.2")
