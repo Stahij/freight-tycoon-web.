@@ -139,6 +139,10 @@ class CloudflareTunnelManager(
     }
 
     suspend fun stop() = withContext(Dispatchers.IO) {
+        stopImmediately()
+    }
+
+    fun stopImmediately() {
         stopping.set(true)
         stopProcess()
         mutableState.value = TunnelState.Stopped
