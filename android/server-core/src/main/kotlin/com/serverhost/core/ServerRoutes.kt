@@ -141,10 +141,8 @@ internal fun Application.configureServerRoutes(
                 return@webSocket
             }
 
-            val playerId = call.request.queryParameters["playerId"]
-                ?.takeIf { it.isNotBlank() }
-                ?.take(64)
-                ?: UUID.randomUUID().toString()
+            // Identity is server-assigned; never trust a client-supplied playerId.
+            val playerId = UUID.randomUUID().toString()
 
             try {
                 rooms.join(roomId, this)
@@ -173,8 +171,25 @@ internal fun Application.configureServerRoutes(
                     )
                 )
 
+                val messageWindow = ArrayDeque<Long>()
                 for (frame in incoming) {
                     if (frame !is Frame.Text) continue
+
+                    val now = System.currentTimeMillis()
+                    while (messageWindow.isNotEmpty() &&
+                        now - messageWindow.first() >= 10_000L
+                    ) {
+                        messageWindow.removeFirst()
+                    }
+                    if (messageWindow.size >= 30) {
+                        close(
+                            CloseReason(
+                                CloseReason.Codes.VIOLATED_POLICY,
+                                "Message rate limit exceeded"
+                            )
+                        )
+                        break
+                    }
 
                     val text = frame.readText()
                     if (text.length > 8_192) {
@@ -186,6 +201,7 @@ internal fun Application.configureServerRoutes(
                         )
                         break
                     }
+                    messageWindow.addLast(now)
 
                     val message = RoomMessage(
                         type = "message",
