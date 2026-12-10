@@ -64,7 +64,9 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 - [x] Reviewed an Android-specific Rust/QUIC Quick Tunnel project as a possible alternative. Its wrapper repository is GPL-3.0; the Rust crate subdirectory declares MIT OR Apache-2.0 and has separate license files. Reuse requires auditing dependency provenance and notices; do not copy the wrapper project wholesale.
 - [x] Confirmed Android NDK supports ARM64 and that `cargo-ndk` can emit native libraries into Android's `jniLibs` layout. This is a build path, not proof that this crate compiles or works in this app.
 - [ ] Establish the phone's actual supported ABI(s) from device evidence; do not infer ABI from marketing chipset alone.
-- [ ] Audit the Rust crate source, dependency licenses/notices and JNI API before adopting it.
+- [x] Audited `ai-tech-db/cloudflare-quick-tunnel-android`: the repository wrapper is GPL-3.0, but its nested `rust/cloudflare-quick-tunnel-rs-v2` crate declares MIT OR Apache-2.0 and includes separate license/third-party notice files. Do not copy the GPL Android wrapper wholesale.
+- [x] Audited the native interface: Rust exports `quick_tunnel_start/url/stop`; the sample C JNI shim hard-codes `com.aitechdb.ghostchat.MainActivity`, and Rust's platform-verifier JNI entrypoint also hard-codes that package/class. Both require a ServerHost-specific bridge/init call.
+- [x] Confirmed the Rust crate has an Android-specific DNS adapter and platform certificate-verifier integration, addressing the two risks identified in the existing Go-binary path at source level; Android device behavior is still unverified.
 - [ ] Build an isolated ARM64 JNI proof-of-concept; do not yet replace the existing tunnel manager.
 - [ ] Validate Quick Tunnel connection, public URL, HTTP response and clean shutdown on the phone.
 
@@ -87,8 +89,8 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 - [x] Added working Telegram text-command dispatch in `ServerHostService`: `/start`, `/help`, `/status`, `/rooms`, `/url`.
 - [x] Command responses read the actual Ktor server state, room snapshots and Cloudflare tunnel state; failures are logged without crashing the polling loop.
 - [x] Telegram command change passed Android CI and Ktor HTTP smoke test (run 48666115999); real bot token/device test remains pending.
-- [x] Added WebSocket capacity limits, server-side player identity, and rate limiting; latest CI validation is running.
+- [x] Added WebSocket capacity limits, server-side player identity, and rate limiting. Follow-up CI completed successfully: web checks/tests run 48667213655 and Kotlin server-core compile run 48667213805.
 
 ## Next concrete step
 
-Audit and validate an Android-native Cloudflare Quick Tunnel implementation (including DNS and dependency licensing), then add automated tests for WebSocket limits and ZIP import safety. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
+Create an isolated Android ARM64 JNI proof-of-concept for the dual-licensed Rust Quick Tunnel crate, with ServerHost-specific JNI names and verifier initialization; compile it in CI before replacing `CloudflareTunnelManager`. Then add automated tests for WebSocket limits and ZIP import safety. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
