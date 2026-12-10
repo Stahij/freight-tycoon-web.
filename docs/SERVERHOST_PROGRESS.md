@@ -5,49 +5,50 @@ Protected scope: `main` is not to be modified.
 
 ## Product goal
 
-Deliver a complete Android hosting application capable of serving Freight Tycoon from the phone and exposing it over HTTPS. The app must be a usable host, not a build-only shell.
+Deliver a complete Android hosting application capable of serving Freight Tycoon from the phone and exposing it over HTTPS. The APK must be a working host, not a build-only shell.
 
 ## Current stage
 
 Stage 2 — Functional Android control panel and service integration: IN PROGRESS.
 
-## Completed
+## Completed in source
 
 - [x] Dedicated branch `serverhost/android-hosting`; main untouched.
-- [x] Android Gradle project, Kotlin DSL, Version Catalog, Compose Material 3 dependencies.
-- [x] GitHub Actions debug APK workflow.
+- [x] Android Gradle project, Kotlin DSL, Version Catalog, Compose Material 3 and CI build workflow.
 - [x] Ktor module connected to Android app.
-- [x] Existing Ktor, Telegram client, WebSocket room manager, service, Cloudflare manager, Web Root manager and telemetry source files are present.
-- [x] Replaced the bootstrap-only screen with a Compose application shell and navigation: Overview, Files, Logs, Settings.
-- [x] Added overview controls for server start/stop and Cloudflare tunnel start/stop.
-- [x] Added editable server port and persisted Telegram token, webhook secret and auto-tunnel preference.
-- [x] Added in-process observable host/tunnel state and bounded log feed; service publishes lifecycle and tunnel state.
-- [x] Added public tunnel URL display and clipboard copy action.
+- [x] Compose dashboard and navigation: Overview, Files, Logs, Settings.
+- [x] Overview controls for server start/stop and Cloudflare tunnel start/stop.
+- [x] Port setting; Telegram token, webhook secret and auto-tunnel preferences.
+- [x] Observable host/tunnel state and bounded in-process log feed.
+- [x] Public tunnel URL display and clipboard copy.
+- [x] Web Root browser with folder navigation, create folder, rename, recursive delete.
+- [x] ZIP import through Android document picker, with manager-side traversal/entry/expanded-size protections.
+- [x] Multi-file upload through Android document picker; collision-safe import that refuses overwrite.
+- [x] Dashboard device telemetry cards: app memory, system RAM, internal storage and Android/device information.
 
 ## Verification
 
 - [x] Earlier Ktor CI passed (run 48645449106).
-- [x] Earlier Android APK build passed (run 48647499496), but that APK contained only a placeholder screen.
-- [x] Android screenshot confirmed the old placeholder APK launches; it did not verify hosting.
-- [ ] Latest dashboard APK compilation and packaging — pending CI run for current commit.
-- [ ] Server HTTP/static file serving end-to-end.
+- [x] Earlier Android APK build passed (run 48647499496), but that APK contained only a placeholder.
+- [x] Dashboard-only build commit `d0c801d53f3e57264af5c9a34655d835acbdf984` passed Android CI (run 48650882767).
+- [ ] Latest full Android build including Web Root UI, multi-file upload and telemetry — pending/needs confirmation.
+- [ ] Server HTTP/static file serving end-to-end on device.
 - [ ] Cloudflare binary execution and public URL reachability on Android.
 - [ ] Telegram bot command/update handling.
 - [ ] WebSocket multiplayer authentication and reconnect behavior.
-- [ ] File manager and ZIP import UI, safety tests.
-- [ ] Telemetry UI and device measurements.
+- [ ] File manager ZIP rollback/path safety automated tests.
 - [ ] Physical device end-to-end hosting test.
 
 ## Remaining product work
 
-- [ ] Complete the Files screen with listing, create directory, rename, delete, ZIP import and progress/errors.
-- [ ] Complete live telemetry cards and useful server diagnostics.
-- [ ] Fix and verify service action/lifecycle behavior, notification actions and process recovery.
-- [ ] Verify Cloudflare binary compatibility on Android ARM and harden download/reconnect handling.
-- [ ] Complete Telegram update processing and meaningful bot behavior; do not treat logging received update keys as bot integration.
-- [ ] Complete WebSocket client authentication, room lifecycle and validation.
-- [ ] Add automated tests for path traversal, ZIP limits, overwrite prevention, Ktor routes, room handling and service lifecycle.
-- [ ] Run CI, create fresh APK, then perform end-to-end device test: start host → serve a test game page → open it through public HTTPS URL → stop host cleanly.
+- [ ] Validate and harden Android service lifecycle, notification actions and process recovery.
+- [ ] Verify Cloudflare binary compatibility on Android ARM; harden download, tunnel failure and reconnect handling.
+- [ ] Complete Telegram update processing and actual bot commands; logging update keys is not sufficient.
+- [ ] Complete WebSocket client authentication, room lifecycle, validation and reconnect.
+- [ ] Add automated tests for file manager, ZIP limits/rollback, Ktor routes, room handling and service lifecycle.
+- [ ] Add file upload progress, storage/error handling and operational feedback for large game archives.
+- [ ] Run full CI and inspect build/test results; fix all failures.
+- [ ] Produce fresh APK and perform device acceptance: start host → upload game files → serve a test page → open it through public HTTPS URL from an external client → stop host cleanly.
 
 ## Acceptance rule
 
@@ -55,4 +56,4 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 
 ## Next concrete step
 
-Check the current Android CI result. Fix all compilation errors before proceeding. Then continue with the Web Root file manager UI and connect it to the existing safe file manager implementation.
+Confirm the latest Android CI for the current source. Fix compilation/test failures first. Then audit and harden the Android foreground service and Cloudflare runtime on the target ARM device.
