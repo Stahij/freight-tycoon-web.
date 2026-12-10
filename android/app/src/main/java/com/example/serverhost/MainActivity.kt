@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.provider.OpenableColumns
 import androidx.activity.ComponentActivity
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
@@ -273,6 +274,44 @@ private fun FilesComingSoon(modifier: Modifier = Modifier) {
         }
     }
 
+    val filePicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenMultipleDocuments()
+    ) { uris ->
+        if (uris.isNotEmpty()) scope.launch {
+            busy = true
+            var imported = 0
+            val failures = mutableListOf<String>()
+            uris.forEach { uri ->
+                runCatching {
+                    withContext(Dispatchers.IO) {
+                        val displayName = context.contentResolver.query(
+                            uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null
+                        )?.use { cursor ->
+                            if (cursor.moveToFirst()) cursor.getString(0) else null
+                        }?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
+                            ?: "upload-${System.currentTimeMillis()}"
+                        val tempDir = java.io.File(context.cacheDir, "serverhost-upload-${System.nanoTime()}")
+                        check(tempDir.mkdirs()) { "Не удалось создать временную папку" }
+                        val tempFile = java.io.File(tempDir, displayName)
+                        try {
+                            context.contentResolver.openInputStream(uri)?.use { input ->
+                                tempFile.outputStream().use { output -> input.copyTo(output) }
+                            } ?: error("Не удалось открыть файл")
+                            manager.importFile(tempFile, currentPath)
+                        } finally {
+                            tempDir.deleteRecursively()
+                        }
+                    }
+                }.onSuccess { imported++ }
+                    .onFailure { failures += it.message ?: "Ошибка загрузки" }
+            }
+            message = if (failures.isEmpty()) "Загружено файлов: $imported"
+                else "Загружено: $imported. Ошибки: ${failures.take(2).joinToString("; ")}"
+            refresh()
+            busy = false
+        }
+    }
+
     val zipPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -309,6 +348,7 @@ private fun FilesComingSoon(modifier: Modifier = Modifier) {
                 onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
                 enabled = currentPath.isNotBlank()
             ) { Text("Назад") }
+            OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Файлы") }
             OutlinedButton(
                 onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }
             ) { Text("Импорт ZIP") }
