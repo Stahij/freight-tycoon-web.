@@ -26,4 +26,6 @@ dependencies {
     implementation("io.ktor:ktor-client-core-jvm:3.6.2")
     implementation("io.ktor:ktor-client-cio-jvm:3.6.2")
     implementation("io.ktor:ktor-serialization-kotlinx-json-jvm:3.6.2")
+
+    testImplementation("junit:junit:4.13.2")
 }
