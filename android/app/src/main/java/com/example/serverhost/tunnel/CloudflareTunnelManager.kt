@@ -3,6 +3,7 @@ package com.example.serverhost.tunnel
 import android.os.Build
 import com.serverhost.core.logging.ServerLogBus
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
@@ -129,6 +130,10 @@ class CloudflareTunnelManager(
             mutableState.value = TunnelState.Connected(publicUrl)
             logs.info("cloudflare", "Temporary tunnel connected: $publicUrl")
             publicUrl
+        } catch (cancelled: CancellationException) {
+            stopProcess()
+            mutableState.value = TunnelState.Stopped
+            throw cancelled
         } catch (exception: Exception) {
             stopProcess()
             val reason = exception.message ?: exception::class.simpleName ?: "Unknown error"
