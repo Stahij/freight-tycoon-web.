@@ -24,7 +24,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build Android APK
+    name: Test Server Core and Build Android APK
     runs-on: ubuntu-latest
     timeout-minutes: 35
 
@@ -46,6 +46,10 @@ jobs:
       - name: Verify Gradle configuration
         working-directory: android
         run: gradle --no-daemon projects
+
+      - name: Test Ktor HTTP server
+        working-directory: android
+        run: gradle --no-daemon :server-core:test
 
       - name: Assemble debug APK
         working-directory: android
