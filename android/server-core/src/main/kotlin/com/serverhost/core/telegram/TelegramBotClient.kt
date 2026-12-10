@@ -170,8 +170,8 @@ class TelegramBotClient(
         val payload = buildJsonObject {
             put("timeout", JsonPrimitive(25))
             put("allowed_updates", buildJsonArray {
-                add("message")
-                add("callback_query")
+                add(JsonPrimitive("message"))
+                add(JsonPrimitive("callback_query"))
             })
             if (offset != null) put("offset", JsonPrimitive(offset))
         }
