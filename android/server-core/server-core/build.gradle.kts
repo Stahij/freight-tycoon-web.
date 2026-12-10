@@ -5,6 +5,11 @@ plugins {
 
 kotlin {
     jvmToolchain(17)
+    sourceSets {
+        main {
+            kotlin.srcDir("../src/main/kotlin")
+        }
+    }
 }
 
 dependencies {
