@@ -14,6 +14,22 @@ object LocalIncidentAnalyzer {
         return runInference(context, buildPrompt(finding, incidentSummary, metrics))
     }
 
+    suspend fun chat(context: Context, userMessage: String): String {
+        require(userMessage.isNotBlank()) { "Сообщение пустое." }
+        val safeMessage = userMessage.trim().take(1200)
+        if (!LocalModelRepository.isInstalled(context)) {
+            throw IllegalStateException("Сначала установи локальную модель Qwen3 0.6B в AI Lab или настройках.")
+        }
+        if (!LocalLlmNative.isAvailable()) throw IllegalStateException("Нативный движок llama.cpp не найден в APK.")
+        val prompt = """<|im_start|>system
+Ты — локальный технический помощник Android-хостинга ServerHost. Отвечай по-русски, понятно и предметно. Не выдумывай состояние сервера и не утверждай, что видишь текущие метрики, если они не переданы. Ты не имеешь доступа к инструментам, файлам, сети или управлению приложением. Не проси секреты и токены. Для опасных операций предупреждай о рисках. /no_think<|im_end|>
+<|im_start|>user
+$safeMessage<|im_end|>
+<|im_start|>assistant
+"""
+        return runInference(context, prompt).ifBlank { "Модель не вернула текст. Попробуй сформулировать запрос короче." }
+    }
+
     suspend fun selfTest(context: Context): String {
         if (!LocalModelRepository.isInstalled(context)) throw IllegalStateException("Сначала скачай локальную модель.")
         if (!LocalLlmNative.isAvailable()) throw IllegalStateException("Нативный движок llama.cpp не найден в APK.")
