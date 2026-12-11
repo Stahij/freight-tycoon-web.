@@ -47,6 +47,25 @@ export function createFleetService({pool}){
    ]);
    return {company:company.rows[0],vehicles:vehicles.rows,drivers:drivers.rows,contracts:contracts.rows,trips:trips.rows,balance:Number(balance.rows[0].amount)/100};
   },
+  async advanceWorld(companyId){
+   const client=await pool.connect();
+   try{
+    await client.query('BEGIN');
+    const active=await client.query("SELECT t.id,t.contract_id,t.vehicle_id,t.driver_id,t.distance_total_km,t.distance_remaining_km,c.reward_minor FROM trips t JOIN contracts c ON c.id=t.contract_id WHERE t.company_id=$1 AND t.status='in_transit' FOR UPDATE OF t",[companyId]);
+    for(const t of active.rows){
+     const remaining=Math.max(0,t.distance_remaining_km-Math.max(1,Math.ceil(t.distance_total_km*0.08)));
+     await client.query('UPDATE trips SET distance_remaining_km=$2 WHERE id=$1',[t.id,remaining]);
+     if(remaining===0){
+      await client.query("UPDATE trips SET status='completed',completed_at=now() WHERE id=$1",[t.id]);
+      await client.query("UPDATE contracts SET status='completed',completed_at=now() WHERE id=$1",[t.contract_id]);
+      await client.query("UPDATE vehicles SET status='available',condition=GREATEST(15,condition-2.5) WHERE id=$1",[t.vehicle_id]);
+      await client.query("UPDATE employees SET status='available',fatigue=GREATEST(0,fatigue-10) WHERE id=$1",[t.driver_id]);
+      await client.query("INSERT INTO ledger_entries(company_id,amount_minor,entry_type,reference_type,reference_id,idempotency_key) VALUES($1,$2,'contract_reward','trip',$3,$4) ON CONFLICT(company_id,idempotency_key) DO NOTHING",[companyId,t.reward_minor,t.id,'reward-'+t.id]);
+     }
+    }
+    await client.query('COMMIT');
+   }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  },
   async dispatch(companyId,contractId,vehicleId,driverId){
    const client=await pool.connect();
    try{
