@@ -103,6 +103,12 @@ class ServerHostService : Service() {
             logs.events.collect { ServerHostRuntime.appendLog(it) }
         }
         tunnel = CloudflareTunnelManager(filesDir, logs)
+        aiSupervisor = HostAiSupervisor(
+            context = applicationContext,
+            logs = logs,
+            publishStatus = ServerHostRuntime::setAiStatus,
+            serverRunning = { server?.isRunning() == true }
+        )
         createNotificationChannel()
         observeTunnelState()
     }
@@ -142,6 +148,7 @@ class ServerHostService : Service() {
                                 logs.warn("service", "Port change requested while server is running; keeping port $currentPort")
                             }
                             ServerHostRuntime.setHostStatus(HostStatus.RUNNING, currentPort)
+                            aiSupervisor?.start(serviceScope)
                         } else {
                             currentPort = requestedPort
                             startServerInternal()
