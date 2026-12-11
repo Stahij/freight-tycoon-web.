@@ -2,6 +2,7 @@ package com.example.serverhost.ai
 
 import android.content.Context
 import com.example.serverhost.telemetry.DeviceTelemetry
+import com.serverhost.core.ai.AiIncidentReport
 import com.serverhost.core.logging.ServerLogBus
 import com.serverhost.core.monitoring.HostHealthAnalyzer
 import com.serverhost.core.monitoring.HostMetrics
@@ -14,19 +15,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import java.util.UUID
 
 /**
- * Always-on local supervisor. A future LLM provider may enrich incident explanations,
- * but it must never replace deterministic safety checks.
+ * Local rules run continuously. A configured cloud model is called only for new incidents.
+ * The model can diagnose and suggest; it cannot execute actions.
  */
 class HostAiSupervisor(
     context: Context,
     private val logs: ServerLogBus,
     private val publishStatus: (String) -> Unit,
-    private val serverRunning: () -> Boolean
+    private val serverRunning: () -> Boolean,
+    private val tunnelConnected: () -> Boolean
 ) {
-    private val telemetry = DeviceTelemetry(context.applicationContext)
+    private val appContext = context.applicationContext
+    private val telemetry = DeviceTelemetry(appContext)
     private val analyzer = HostHealthAnalyzer()
+    private val credentials = AiCredentialVault(appContext)
     private var monitorJob: Job? = null
 
     fun start(scope: CoroutineScope) {
@@ -52,6 +58,8 @@ class HostAiSupervisor(
                     previousUptimeMs = snapshot.deviceUptimeMs
                     highCpuSamples = if (cpuPercent >= 90.0) highCpuSamples + 1 else 0
                     val effectiveCpu = if (highCpuSamples >= 3) cpuPercent else 0.0
+                    val isRunning = serverRunning()
+                    val isTunnelConnected = tunnelConnected()
 
                     val findings = analyzer.evaluate(
                         HostMetrics(
@@ -63,18 +71,24 @@ class HostAiSupervisor(
                             freeStorageMb = snapshot.internalStorageFreeMb,
                             totalStorageMb = snapshot.internalStorageTotalMb,
                             processCpuPercent = effectiveCpu,
-                            serverRunning = serverRunning(),
-                            tunnelConnected = false
+                            serverRunning = isRunning,
+                            tunnelConnected = isTunnelConnected
                         )
                     )
                     val currentCodes = findings.map { it.code }.toSet()
-                    findings.filter { it.code !in activeFindings }.forEach { finding ->
+                    val newFindings = findings.filter { it.code !in activeFindings }
+                    newFindings.forEach { finding ->
                         val message = "${finding.message} Рекомендация: ${finding.recommendedAction}"
-                        if (finding.severity.name == "CRITICAL") {
-                            logs.error("ai-supervisor", message)
-                        } else {
-                            logs.warn("ai-supervisor", message)
-                        }
+                        if (finding.severity.name == "CRITICAL") logs.error("ai-supervisor", message)
+                        else logs.warn("ai-supervisor", message)
+
+                        analyzeIncidentIfConfigured(
+                            finding = finding,
+                            snapshot = snapshot,
+                            cpuPercent = effectiveCpu,
+                            serverRunning = isRunning,
+                            tunnelConnected = isTunnelConnected
+                        )
                     }
                     (activeFindings - currentCodes).forEach { code ->
                         logs.info("ai-supervisor", "Проблема устранена: $code")
@@ -82,8 +96,10 @@ class HostAiSupervisor(
                     activeFindings.clear()
                     activeFindings.addAll(currentCodes)
                     publishStatus(
-                        if (findings.isEmpty()) "Активен · угроз не обнаружено"
-                        else "Внимание · ${findings.size} предупреждений: ${findings.first().message}"
+                        when {
+                            findings.isEmpty() -> "Активен · локальная проверка в норме"
+                            else -> "Внимание · ${findings.size} проблем: ${findings.first().message}"
+                        }
                     )
                     delay(15_000L)
                 }
@@ -93,6 +109,64 @@ class HostAiSupervisor(
                 logs.error("ai-supervisor", "Ошибка мониторинга: ${exception.message ?: exception::class.simpleName}")
                 publishStatus("Ошибка мониторинга")
             }
+        }
+    }
+
+    private suspend fun analyzeIncidentIfConfigured(
+        finding: com.serverhost.core.monitoring.HostFinding,
+        snapshot: com.example.serverhost.telemetry.DeviceTelemetrySnapshot,
+        cpuPercent: Double,
+        serverRunning: Boolean,
+        tunnelConnected: Boolean
+    ) {
+        val preferences = appContext.getSharedPreferences("serverhost_ai_settings", Context.MODE_PRIVATE)
+        if (!preferences.getBoolean("cloud_analysis_enabled", false)) return
+        val endpoint = preferences.getString("cloud_endpoint", "").orEmpty().trim()
+        val model = preferences.getString("cloud_model", "").orEmpty().trim()
+        val apiKey = credentials.read()
+        if (endpoint.isBlank() || model.isBlank() || apiKey.isNullOrBlank()) {
+            publishStatus("Локальный мониторинг · облачный ИИ не настроен")
+            return
+        }
+
+        val report = AiIncidentReport(
+            incidentId = UUID.randomUUID().toString(),
+            createdAtEpochMs = snapshot.capturedAtEpochMs,
+            findingCode = finding.code,
+            severity = finding.severity,
+            summary = finding.message,
+            telemetry = mapOf(
+                "availableMemoryMb" to snapshot.systemMemoryAvailableMb.toString(),
+                "totalMemoryMb" to snapshot.systemMemoryTotalMb.toString(),
+                "appMemoryUsedMb" to snapshot.appMemoryUsedMb.toString(),
+                "appMemoryMaximumMb" to snapshot.appMemoryMaximumMb.toString(),
+                "freeStorageMb" to snapshot.internalStorageFreeMb.toString(),
+                "totalStorageMb" to snapshot.internalStorageTotalMb.toString(),
+                "processCpuPercent" to cpuPercent.toString(),
+                "serverRunning" to serverRunning.toString(),
+                "tunnelConnected" to tunnelConnected.toString(),
+                "androidApi" to snapshot.sdkInt.toString()
+            ),
+            redactedLogExcerpt = emptyList()
+        )
+
+        try {
+            publishStatus("Локальный мониторинг · ИИ анализирует инцидент")
+            val diagnosis = withTimeout(25_000L) {
+                OpenAiCompatibleIncidentAnalyzer(endpoint, model, apiKey).analyze(report)
+            }
+            logs.info(
+                "ai-analysis",
+                "Диагноз (${diagnosis.confidencePercent}%): ${diagnosis.explanation} " +
+                    "Основания: ${diagnosis.evidence.joinToString("; ").take(1_000)} " +
+                    "Предложение: ${diagnosis.suggestedAction ?: "нет"}"
+            )
+            publishStatus("Локальный мониторинг · облачный анализ завершён")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            logs.warn("ai-analysis", "Облачный анализ недоступен: ${exception.message ?: exception::class.simpleName}")
+            publishStatus("Локальный мониторинг · облачный ИИ недоступен")
         }
     }
 

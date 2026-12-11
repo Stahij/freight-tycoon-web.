@@ -491,9 +491,18 @@ private fun LogsScreen(modifier: Modifier = Modifier) {
 private fun SettingsScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
+    val aiPreferences = remember { context.getSharedPreferences("serverhost_ai_settings", Context.MODE_PRIVATE) }
+    val credentialVault = remember(context) { com.example.serverhost.ai.AiCredentialVault(context) }
     var token by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, "") ?: "") }
     var secret by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, "") ?: "") }
     var autoTunnel by remember { mutableStateOf(preferences.getBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, false)) }
+    var cloudEnabled by remember { mutableStateOf(aiPreferences.getBoolean("cloud_analysis_enabled", false)) }
+    var cloudEndpoint by remember { mutableStateOf(aiPreferences.getString("cloud_endpoint", "") ?: "") }
+    var cloudModel by remember { mutableStateOf(aiPreferences.getString("cloud_model", "") ?: "") }
+    var cloudKey by remember { mutableStateOf("") }
+    var aiMessage by remember { mutableStateOf("") }
+    val hasCloudKey = remember { credentialVault.hasCredential() }
+
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
         OutlinedTextField(
@@ -513,13 +522,91 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
             }
             Switch(checked = autoTunnel, onCheckedChange = { autoTunnel = it })
         }
-        Button(onClick = {
-            preferences.edit()
-                .putString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, token.trim())
-                .putString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, secret.trim())
-                .putBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, autoTunnel)
-                .apply()
-        }, modifier = Modifier.fillMaxWidth()) { Text("Сохранить настройки") }
-        Text("Токен хранится локально в настройках приложения и не выводится в журнал.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+        Divider()
+        Text("ГИБРИДНЫЙ ИИ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Локальные проверки работают постоянно. Облачная модель вызывается только при появлении новой проблемы. Ключ хранится в Android Keystore.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Column(Modifier.weight(1f)) {
+                Text("Облачный анализ инцидентов")
+                Text("Отправлять только обезличенные показатели и код проблемы", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Switch(checked = cloudEnabled, onCheckedChange = { cloudEnabled = it })
+        }
+        OutlinedTextField(
+            value = cloudEndpoint, onValueChange = { cloudEndpoint = it },
+            label = { Text("HTTPS endpoint /chat/completions") },
+            placeholder = { Text("https://provider.example/v1/chat/completions") },
+            singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = cloudModel, onValueChange = { cloudModel = it },
+            label = { Text("Название модели") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = cloudKey, onValueChange = { cloudKey = it },
+            label = { Text(if (credentialVault.hasCredential()) "Новый API-ключ (оставь пустым, чтобы сохранить текущий)" else "API-ключ провайдера") },
+            singleLine = true, visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        Text(
+            if (credentialVault.hasCredential()) "API-ключ зашифрован и сохранён на устройстве."
+            else "API-ключ ещё не задан.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (aiMessage.isNotBlank()) {
+            Text(aiMessage, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(
+                onClick = {
+                    credentialVault.clear()
+                    cloudKey = ""
+                    cloudEnabled = false
+                    aiPreferences.edit().putBoolean("cloud_analysis_enabled", false).apply()
+                    aiMessage = "Ключ удалён с устройства; облачный анализ выключен."
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Удалить ключ") }
+            Button(
+                onClick = {
+                    val endpoint = cloudEndpoint.trim()
+                    val model = cloudModel.trim()
+                    val key = cloudKey.trim()
+                    if (cloudEnabled && (!endpoint.startsWith("https://") || model.isBlank() || (!credentialVault.hasCredential() && key.isBlank()))) {
+                        aiMessage = "Для включения укажи HTTPS endpoint, модель и API-ключ."
+                    } else {
+                        runCatching {
+                            if (key.isNotBlank()) credentialVault.save(key)
+                            aiPreferences.edit()
+                                .putString("cloud_endpoint", endpoint)
+                                .putString("cloud_model", model)
+                                .putBoolean("cloud_analysis_enabled", cloudEnabled)
+                                .apply()
+                            preferences.edit()
+                                .putString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, token.trim())
+                                .putString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, secret.trim())
+                                .putBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, autoTunnel)
+                                .apply()
+                        }.onSuccess {
+                            cloudKey = ""
+                            aiMessage = "Настройки сохранены."
+                        }.onFailure {
+                            aiMessage = "Не удалось сохранить: ${it.message}"
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("Сохранить") }
+        }
+        Text("Облачная модель не получает токены Telegram, ключи, файлы игры, содержимое запросов или необработанные журналы. Автоматическое выполнение команд отключено.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

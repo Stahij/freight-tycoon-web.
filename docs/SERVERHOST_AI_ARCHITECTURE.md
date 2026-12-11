@@ -13,6 +13,9 @@ ServerHost uses a hybrid supervisor. Deterministic local monitoring is always ac
 - Continues operating without network access or a configured AI model.
 - Does not collect file contents, user content, network payloads, location or installed-app inventory.
 - Does not execute shell commands or modify project files.
+- Cloud analysis is disabled until the operator configures an HTTPS chat-completions endpoint, model name and API key.
+- Provider credentials are encrypted with an AES-GCM key held by Android Keystore.
+- Cloud requests contain only the finding, numeric resource measurements and service/tunnel booleans; raw logs and all credentials are excluded.
 
 ## Model integration contract
 
@@ -30,10 +33,10 @@ Execution policy:
 ## Model options
 
 - Local model: best privacy and offline behavior, but memory footprint, thermal load and Android background limits must be measured before enabling it. Do not run inference every 15 seconds.
-- Remote OpenAI-compatible endpoint: easier to update and more capable, but requires network access, a user-configured endpoint and securely stored credentials. Send only redacted incident summaries.
-- Hybrid: local rules always; local model for short explanations when available; remote model only for complex incidents when explicitly enabled.
+- Remote OpenAI-compatible endpoint: implemented as an optional chat-completions adapter. It requires network access, a user-configured HTTPS endpoint/model and a credential stored through Android Keystore. It is called only on a new incident, with a 25-second timeout.
+- Hybrid (current implementation): deterministic local rules always; cloud model only for new incidents when explicitly enabled. A true on-device generative model is a separate future addition and is not falsely represented as already installed.
 
-No provider or API key is enabled by default. Provider selection and secure credential storage are intentionally separate from the always-on monitoring core.
+No provider or API key is enabled by default. Cloud analysis is opt-in in Settings. The model can only return a diagnosis and suggested action; the app does not execute model-generated actions.
 
 ## Android lifecycle
 

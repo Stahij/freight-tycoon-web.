@@ -107,7 +107,8 @@ class ServerHostService : Service() {
             context = applicationContext,
             logs = logs,
             publishStatus = ServerHostRuntime::setAiStatus,
-            serverRunning = { server?.isRunning() == true }
+            serverRunning = { server?.isRunning() == true },
+            tunnelConnected = { tunnel?.state?.value is TunnelState.Connected }
         )
         createNotificationChannel()
         observeTunnelState()

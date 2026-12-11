@@ -258,3 +258,16 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - [ ] Select a local or remote model provider and implement secure credential storage plus the provider adapter.
 
 The local supervisor is deterministic and remains active without a network or model provider. Generative AI is an optional incident-analysis layer and must not control safety-critical behavior directly.
+
+
+## Hybrid AI integration — 2026-12-11
+
+- [x] Added Android Keystore AES-GCM vault for the cloud provider credential.
+- [x] Added configurable HTTPS chat-completions adapter for OpenAI-compatible providers; no provider or model is hard-coded.
+- [x] Added Settings controls for provider endpoint, model, API key and cloud-analysis opt-in.
+- [x] Cloud analysis is triggered only for a newly detected local incident, not every 15-second telemetry sample.
+- [x] Cloud payload is limited to the finding and numeric resource measurements plus server/tunnel booleans; raw logs, Telegram credentials, project files and request payloads are excluded.
+- [x] Added bounded request timeouts and diagnostic-only model instructions; model output is never executed.
+- [ ] Run Android CI and fix any compilation/test failures.
+- [ ] Configure a provider endpoint/model/key on the phone and verify one test incident end-to-end.
+- [ ] Decide later whether an on-device generative model is worth its RAM, storage and thermal cost; current local layer is deterministic monitoring, not an installed LLM.
