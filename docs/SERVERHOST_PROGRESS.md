@@ -188,3 +188,21 @@ The JNI symbol issue is resolved at build and APK-linkage level. This does not y
 - [x] Build source for this artifact is commit `f901058...`, which sets `versionCode = 3` and `versionName = "0.2.1"`. The APK is a debug build (`0.2.1-debug`), not a production release.
 - [ ] Install on physical phone and verify app startup, local HTTP/static file serving, Cloudflare tunnel registration/public HTTPS and graceful stop.
 - [ ] Telegram token/runtime and WebSocket integration acceptance remain open.
+
+
+## Physical device validation — 2026-12-11
+
+- [x] User confirmed ServerHost 0.2.1-debug is installed (Android App info shows version 0.2.1-debug).
+- [x] Physical device local HTTP check passed: Chrome opened `http://127.0.0.1:8080` and displayed the ServerHost online page.
+- [x] Physical device Cloudflare Quick Tunnel check passed: app displayed an active public `trycloudflare.com` HTTPS URL.
+- [x] Public HTTPS check passed from Chrome on the same phone: the Cloudflare URL returned the same ServerHost online page. This confirms tunnel-to-phone HTTP routing, but not access from a separate external device/network.
+- [x] Confirmed Web Root `/files/www` is empty; Freight Tycoon game files have not yet been uploaded.
+- [x] Identified file-manager horizontal overflow: four action buttons were placed in one unwrapped Row, causing the rightmost control to be clipped on the phone.
+- [x] Fixed file-manager actions into two full-width rows with weighted buttons; changed the header version label to use `BuildConfig.VERSION_NAME` so it reflects the installed build rather than a hard-coded 0.2.0.
+- [ ] Run Android CI for the UI fix and inspect the new APK before asking the user to install it.
+- [ ] Verify public URL from a second device or external network.
+- [ ] Upload Freight Tycoon web build into `/files/www` and verify the game loads over public HTTPS.
+
+## Next concrete step
+
+Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If green, deliver one updated APK containing the file-manager responsive layout and dynamic version label. Then upload the Freight Tycoon web build and test it through the tunnel.
