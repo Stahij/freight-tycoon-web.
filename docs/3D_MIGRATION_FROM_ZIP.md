@@ -173,3 +173,23 @@ Generate orders with:
 - Added a company-scoped PostgreSQL advisory transaction lock to starter provisioning to prevent concurrent first-load requests from duplicating the starter branch/fleet/drivers.
 - Added `tests/fleet-service.test.js` with mock-PostgreSQL coverage for successful dispatch, insufficient-funds rollback, busy-vehicle rejection, elapsed-time distance progression, completion state updates, and idempotent reward insertion. CI run #266 (`48716473279`) included the new service tests and passed: all 37 tests, root checks/build, 3D client build, and preview artifact upload succeeded.
 - Next: add service-level concurrency coverage for first-time company provisioning and concurrent contract claims, then inspect and harden real staging behavior before any deployment.
+
+
+## Concurrency hardening checkpoint (2026-12-11)
+
+### Verified in repository source
+- Starter provisioning runs inside a transaction and acquires a company-scoped PostgreSQL advisory transaction lock before checking/creating the branch, vehicles, drivers, and starter ledger entry.
+- Contract dispatch selects only an `available` contract and locks its row with `FOR UPDATE OF c` before reserving the vehicle and driver.
+- Vehicle and driver rows are also selected with `FOR UPDATE` and constrained by the same company ID; driver selection additionally requires role `driver`.
+- The schema enforces `UNIQUE (contract_id)` on trips, `UNIQUE (company_id, idempotency_key)` on ledger entries, and `UNIQUE (company_id, city_id)` on branches.
+- These are source-level guarantees. They do not substitute for a real multi-connection PostgreSQL race test on staging.
+
+### Added
+- Service tests now assert the company-scoped advisory lock is acquired after `BEGIN` and before starter-record checks.
+- Dispatch tests now assert the available-contract row lock and company-scoped vehicle/driver row locks are present.
+
+### Remaining risks / next work
+- Verify these new tests in CI.
+- Add a real PostgreSQL integration test that races two independent transactions for one contract and one first-time company provision.
+- Review and correct economy/time semantics before adding more game features. In particular, the initial schema still contains a legacy `world_state.game_minutes_per_real_minute = 10` setting; the product brief requires real-time x1 and this legacy field must not be used to accelerate trip simulation.
+- Continue with the geographic world model only after the persistence and trip lifecycle invariants are hardened.
