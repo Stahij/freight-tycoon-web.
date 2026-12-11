@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import World3D from './World3D';
 import './styles.css';
 import type { TruckItem, ContractItem, ActiveTrip } from './types';
@@ -15,8 +15,8 @@ const contracts:ContractItem[]=[
  {id:'sha-ala',origin:'Шанхай',destination:'Алматы',distanceKm:4650,cargo:'Контейнеры TIR',tons:32,reward:78000,deadlineHours:72}
 ];
 export default function App(){
- const [trucks,setTrucks]=useState(initialTrucks); const [trips,setTrips]=useState<ActiveTrip[]>([]); const [balance,setBalance]=useState(250000); const [tab,setTab]=useState('world');
- const available=useMemo(()=>contracts.filter(c=>!trips.some(t=>t.contractId===c.id)),[trips]);
+ const [trucks,setTrucks]=useState(initialTrucks); const [trips,setTrips]=useState<ActiveTrip[]>([]); const [balance,setBalance]=useState(250000); const [tab,setTab]=useState('world'); const [notice,setNotice]=useState('Локальный предпросмотр'); const [apiMode,setApiMode]=useState(false); const [drivers,setDrivers]=useState<any[]>([]); const [market,setMarket]=useState<ContractItem[]>(contracts); useEffect(()=>{let live=true;(async()=>{try{const tg=(window as any).Telegram?.WebApp;tg?.ready();tg?.expand();if(tg?.initData)await fetch('/api/auth/telegram',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify({initData:tg.initData})});const r=await fetch('/api/game/state',{credentials:'same-origin',cache:'no-store'});if(!r.ok)throw new Error();const data=await r.json();if(!live)return;const g=data.game;setApiMode(true);setNotice('Серверная игра · прогресс сохраняется');setBalance(g.balance);setTrucks(g.vehicles.map((v:any)=>({id:v.id,name:v.name,status:v.status==='available'?'IDLE':'IN_TRANSIT',maxTons:v.capacity/1000,speedKmh:80,fuelPer100km:32,engineCond:Number(v.condition),chassisCond:Number(v.condition),tiresCond:Number(v.condition)})));setDrivers(g.drivers);setMarket(g.contracts.map((v:any)=>({id:v.id,origin:v.origin,destination:v.destination,distanceKm:v.distance,cargo:v.cargo,tons:v.weight/1000,reward:v.reward/100,deadlineHours:Math.max(1,Math.round((new Date(v.deadline).getTime()-Date.now())/3600000))})));}catch{if(live)setNotice('Демо-режим · для сохранения войдите через Telegram');}})();return()=>{live=false}},[]);
+ const available=useMemo(()=>market.filter(c=>!trips.some(t=>t.contractId===c.id)),[trips,market]);
  function dispatch(c:ContractItem){const t=trucks.find(x=>x.status==='IDLE'&&x.maxTons>=c.tons&&Math.min(x.engineCond,x.chassisCond,x.tiresCond)>=15);if(!t)return;const fuel=Math.ceil(c.distanceKm/100*t.fuelPer100km*1.15);if(balance<fuel)return;setBalance(v=>v-fuel);setTrucks(v=>v.map(x=>x.id===t.id?{...x,status:'IN_TRANSIT'}:x));setTrips(v=>[...v,{id:'trip-'+c.id,truckId:t.id,contractId:c.id,progress:0,status:'ACTIVE'}]);}
  function tick(){setTrips(v=>v.map(t=>({...t,progress:Math.min(100,t.progress+8)})));setBalance(v=>v+0);}
  return <main className="shell"><header><div className="brand"><span className="brand-mark">FT</span><div><b>FREIGHT TYCOON</b><small>TRANSPORT COMPANY</small></div></div><div className="wallet"><small>КАПИТАЛ КОМПАНИИ</small><strong>{balance.toLocaleString('ru-RU')} ₸</strong></div></header>
