@@ -12,14 +12,24 @@ android {
         applicationId = "com.example.serverhost"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "0.4.0"
+        versionCode = 6
+        versionName = "0.4.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        create("stableDebug") {
+            storeFile = file("${System.getProperty("user.home")}/.android/serverhost-debug.keystore")
+            storePassword = "serverhost-debug"
+            keyAlias = "serverhost-debug"
+            keyPassword = "serverhost-debug"
+        }
+    }
+
     buildTypes {
         debug {
+            signingConfig = signingConfigs.getByName("stableDebug")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
