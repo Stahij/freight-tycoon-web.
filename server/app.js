@@ -221,7 +221,7 @@ export function createHttpServer({
       return;
     }
 
-    if ((request.method === 'GET' && url.pathname === '/api/game/state') || (request.method === 'POST' && url.pathname === '/api/game/dispatch')) {
+    if ((request.method === 'GET' && url.pathname === '/api/game/state') || (request.method === 'POST' && (url.pathname === '/api/game/dispatch' || url.pathname === '/api/game/tick'))) {
       if (!auth || !companyService || !fleetService) {
         sendJson(response, 503, { error: 'game_unavailable' });
         return;
@@ -232,6 +232,11 @@ export function createHttpServer({
         const company = await companyService.getForUser(user.id);
         if (!company) { sendJson(response, 404, { error: 'company_not_found' }); return; }
         if (request.method === 'GET') {
+          sendJson(response, 200, { game: await fleetService.getState(company.id) });
+          return;
+        }
+        if (url.pathname === '/api/game/tick') {
+          await fleetService.advanceWorld(company.id);
           sendJson(response, 200, { game: await fleetService.getState(company.id) });
           return;
         }
