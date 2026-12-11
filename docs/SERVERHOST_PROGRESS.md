@@ -206,3 +206,11 @@ The JNI symbol issue is resolved at build and APK-linkage level. This does not y
 ## Next concrete step
 
 Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If green, deliver one updated APK containing the file-manager responsive layout and dynamic version label. Then upload the Freight Tycoon web build and test it through the tunnel.
+
+
+### Responsive file-manager fix — CI result
+
+- Commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c` passed Android workflow run `48691003153` (run 51): Gradle config, Ktor HTTP smoke tests, ARM64 native Quick Tunnel build, APK assembly, JNI/native-library verification, and artifact upload all succeeded.
+- Freight Tycoon checks run `48691003130` also passed.
+- Artifact `serverhost-debug-apk` (ID `16477540682`) downloaded and extracted; APK exists at `app-debug.apk`, 30,909,259 bytes.
+- [ ] Deliver updated APK and have user verify file-manager buttons fit within screen and header displays 0.2.1-debug.
