@@ -41,3 +41,35 @@ The archive does **not** contain a 3D renderer, Three.js/Babylon.js dependency, 
 - Never commit a real `.env`, bot token, database password, or Redis credential.
 - Keep the current production data model and migrations backward-compatible.
 - Do not merge this branch into `main` until CI and game/hosting regression checks pass.
+
+
+## Current migration checkpoint (2026-12-11)
+
+### Completed
+- Created isolated branch `freight-tycoon-3d-migration` from `main`; no changes have been merged to `main`.
+- Added a standalone React 18 + TypeScript + Vite client under `game3d/`.
+- Added a Three.js depot/road scene with low-poly trucks, lighting, shadows, responsive sizing, and live truck positioning from trip progress.
+- Added a first-pass server-persisted fleet service in `server/fleet.js`, using existing PostgreSQL tables rather than a parallel FastAPI store.
+- Added world seed migration `003_freight_world_seed.sql` for initial cities, routes, and contracts.
+- Added authenticated API endpoints for game state, dispatching a contract, and advancing the world.
+- Added starter company provisioning for a depot, three trucks, three drivers, and starting capital.
+- Added CI build coverage for the 3D client and upload of a 14-day preview artifact.
+- CI run `48700884014` completed the existing checks, tests, root build, and 3D client build successfully; preview artifact `freight-tycoon-3d-preview` was uploaded.
+
+### Verified facts
+- Root Node project checks/build/tests passed in CI.
+- The new React/Three.js client compiles in CI.
+- The initial 3D client artifact is available from that CI run.
+- The server migration, SQL behavior against the configured PostgreSQL instance, Telegram-authenticated play, and real trip lifecycle have not yet been smoke-tested against a live database.
+- The 3D client is currently a first playable slice, not a finished recreation of the original game. It does not yet include full breakdown/rescue/repair, staff management, map navigation, persistent realtime world ticking, or polished 3D assets.
+
+### Remaining work
+1. Verify the latest branch head CI after the final migration SQL adjustment.
+2. Add focused tests for the fleet service and dispatch/tick API behavior.
+3. Run migrations and smoke tests against the configured staging database without touching ServerHost.
+4. Complete trip state synchronization, contract rewards, vehicle wear, breakdown/rescue/repair, and driver fatigue/salary systems.
+5. Complete 3D map/camera interactions and mobile performance tuning.
+6. Run a hosting/Telegram regression check before proposing a merge to `main`.
+
+### Next concrete step
+- Validate the latest branch head and then add service-level tests for dispatch and world progression before attempting any deployment or merge.
