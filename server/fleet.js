@@ -14,6 +14,7 @@ export function createFleetService({pool}){
    const client=await pool.connect();
    try{
     await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',[companyId]);
     const branch=await client.query('SELECT id FROM branches WHERE company_id=$1 ORDER BY opened_at LIMIT 1',[companyId]);
     let branchId=branch.rows[0]?.id;
     if(!branchId){
