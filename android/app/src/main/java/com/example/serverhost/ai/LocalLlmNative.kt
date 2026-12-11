@@ -1,7 +1,7 @@
 package com.example.serverhost.ai
 
 /** JNI bridge to the ARM64 llama.cpp build packaged with ServerHost. */
-internal object LocalLlmNative {
+object LocalLlmNative {
     private val libraryLoaded: Boolean = runCatching {
         System.loadLibrary("serverhost_llama_jni")
     }.isSuccess
