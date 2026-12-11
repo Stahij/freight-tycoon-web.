@@ -3,6 +3,7 @@ package com.example.serverhost.ai
 import android.content.Context
 import com.serverhost.core.monitoring.HostFinding
 import com.serverhost.core.monitoring.HostMetrics
+import com.example.serverhost.telemetry.DeviceTelemetrySnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -11,23 +12,35 @@ object LocalIncidentAnalyzer {
     suspend fun analyze(context: Context, finding: HostFinding, incidentSummary: String, metrics: HostMetrics): String? {
         if (!LocalModelRepository.isInstalled(context)) return null
         if (!LocalLlmNative.isAvailable()) throw IllegalStateException("Нативный движок llama.cpp не найден в APK.")
-        return runInference(context, buildPrompt(finding, incidentSummary, metrics))
+        return sanitizeOutput(runInference(context, buildPrompt(finding, incidentSummary, metrics))).ifBlank { null }
     }
 
-    suspend fun chat(context: Context, userMessage: String): String {
+    suspend fun chat(context: Context, userMessage: String, telemetry: DeviceTelemetrySnapshot, hostStatus: String, tunnelStatus: String): String {
         require(userMessage.isNotBlank()) { "Сообщение пустое." }
         val safeMessage = userMessage.trim().take(1200)
         if (!LocalModelRepository.isInstalled(context)) {
             throw IllegalStateException("Сначала установи локальную модель Qwen3 0.6B в AI Lab или настройках.")
         }
         if (!LocalLlmNative.isAvailable()) throw IllegalStateException("Нативный движок llama.cpp не найден в APK.")
+        val telemetryText = String.format(
+            Locale.US,
+            "Хост: %s; туннель: %s; RAM системы: %d МБ свободно из %d МБ; RAM приложения: %d из %d МБ; хранилище приложения: %d МБ свободно из %d МБ; Android %s (API %d); устройство: %s.",
+            hostStatus, tunnelStatus, telemetry.systemMemoryAvailableMb, telemetry.systemMemoryTotalMb,
+            telemetry.appMemoryUsedMb, telemetry.appMemoryMaximumMb, telemetry.internalStorageFreeMb,
+            telemetry.internalStorageTotalMb, telemetry.androidVersion, telemetry.sdkInt, telemetry.deviceModel
+        )
         val prompt = """<|im_start|>system
-Ты — локальный технический помощник Android-хостинга ServerHost. Отвечай по-русски, понятно и предметно. Не выдумывай состояние сервера и не утверждай, что видишь текущие метрики, если они не переданы. Ты не имеешь доступа к инструментам, файлам, сети или управлению приложением. Не проси секреты и токены. Для опасных операций предупреждай о рисках. /no_think<|im_end|>
+Ты — локальный технический помощник Android-хостинга ServerHost. Отвечай по-русски, коротко и предметно. Используй факты из блока ТЕКУЩЕЕ СОСТОЯНИЕ. Не называй метрики неизвестными, если они указаны. Не выдумывай CPU, скорость сети или число запросов — этих данных может не быть. Отделяй факты от предположений. Ты не имеешь доступа к инструментам, файлам, сети или управлению приложением. Не проси секреты и токены. Не показывай внутренние рассуждения и теги think. /no_think<|im_end|>
 <|im_start|>user
+ТЕКУЩЕЕ СОСТОЯНИЕ:
+$telemetryText
+
+ВОПРОС:
 $safeMessage<|im_end|>
 <|im_start|>assistant
 """
-        return runInference(context, prompt).ifBlank { "Модель не вернула текст. Попробуй сформулировать запрос короче." }
+        return sanitizeOutput(runInference(context, prompt))
+            .ifBlank { "Модель не сформировала видимый ответ. Попробуй задать вопрос короче или запусти самопроверку модели." }
     }
 
     suspend fun selfTest(context: Context): String {
@@ -39,7 +52,16 @@ $safeMessage<|im_end|>
 Проверка связи с моделью. Ответь одной фразой: локальный ИИ работает и готов анализировать состояние Android-хоста. /no_think<|im_end|>
 <|im_start|>assistant
 """
-        return runInference(context, prompt)
+        return sanitizeOutput(runInference(context, prompt))
+    }
+
+    private fun sanitizeOutput(raw: String): String {
+        return raw
+            .replace(Regex("(?is)<think>.*?(?:</think>|$)"), "")
+            .replace(Regex("(?i)</?think>"), "")
+            .replace(Regex("<\\\\|(?:im_start|im_end|fim_suffix|ghissue)[^>]*\\\\|>"), "")
+            .replace(Regex("(?m)^\\\\s*(analysis|final)\\\\s*$"), "")
+            .trim()
     }
 
     private suspend fun runInference(context: Context, prompt: String): String = withContext(Dispatchers.IO) {
