@@ -214,3 +214,14 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - Freight Tycoon checks run `48691003130` also passed.
 - Artifact `serverhost-debug-apk` (ID `16477540682`) downloaded and extracted; APK exists at `app-debug.apk`, 30,909,259 bytes.
 - [ ] Deliver updated APK and have user verify file-manager buttons fit within screen and header displays 0.2.1-debug.
+
+
+### Preparing Freight Tycoon Web Root ZIP for phone import
+
+- Inspected the repository's actual static browser game entrypoint. The deployable offline prototype is `index.html` plus `styles.css`, `src/app.js`, `src/game.js`, `manifest.webmanifest`, `icon.svg`, and `sw.js`.
+- Confirmed the root browser prototype stores game state in browser localStorage. The separate `miniapp.html` is Telegram-authenticated and calls server API endpoints; it is intentionally not the entrypoint for this static Web Root package.
+- Added workflow `.github/workflows/package-web-root.yml` on `serverhost/android-hosting`. It runs npm checks/tests and packages only the static browser game files with `index.html` at ZIP root, then uploads artifact `freight-tycoon-webroot`.
+- Commit: `52a8f55150eb2053a3de1dd5c424a6990c3f748d`.
+- [ ] Wait for package workflow; download artifact and inspect ZIP paths/content.
+- [ ] Give user ZIP for import into ServerHost `/files/www`.
+- [ ] Verify game loads from local and public HTTPS URLs after import.
