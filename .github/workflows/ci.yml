@@ -15,3 +15,13 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm test
+      - run: npm install --prefix game3d --no-audit --no-fund
+      - run: npm run build --prefix game3d
+
+      - name: Upload 3D client preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: freight-tycoon-3d-preview
+          path: game3d/dist/
+          if-no-files-found: error
+          retention-days: 14
