@@ -48,7 +48,7 @@ This section records the user's product brief as supplied on 2026-12-11. It is a
 
 ### 1. Game loop and time
 
-- **Time management:** continuous real-time simulation with speed controls x1, x2, x5 and pause. Calculate offline progress when the Telegram Mini App is minimized or closed, then reconcile it on return.
+- **Time management:** continuous real-time simulation at real-world speed only. No player controls for accelerating, slowing, pausing, or manually advancing time. The server calculates trip progress from persisted `started_at` and `eta_at` timestamps; remaining distance decreases automatically. Progress continues while the Mini App is minimized or closed and is reconciled when the player returns. When the camera is viewing a city, the truck is rendered moving along that city's route; when the camera is elsewhere, simulation continues without requiring the truck to be rendered.
 - **Finances:** starting capital; daily recurring expenses for salaries, leasing/loans, and taxes; penalties for late delivery or damaged cargo.
 - **Reputation:** score from 0 to 100%. Increase for on-time deliveries and decrease for missed deadlines. Reputation unlocks Premium and Special Cargo contract classes.
 
