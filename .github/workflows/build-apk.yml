@@ -73,15 +73,24 @@ jobs:
           printf '\n[build-dependencies]\ncc = "1"\n' >> Cargo.toml
           cat > build.rs <<'EOF'
           fn main() {
+              let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR is set by Cargo");
               cc::Build::new()
                   .file("qttunnel_jni.c")
                   .flag("-std=c11")
+                  .cargo_metadata(false)
                   .compile("qttunnel_jni");
+              println!("cargo:rustc-link-search=native={out_dir}");
+              println!("cargo:rustc-link-lib=static:+whole-archive=qttunnel_jni");
           }
           EOF
           sed -i 's/Java_com_aitechdb_ghostchat_MainActivity_initRustlsPlatformVerifier/Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_initRustlsPlatformVerifier/' src/lib.rs
           cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs" build --release
-          readelf -h "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so" | grep -E 'Class:|Machine:'
+          NATIVE_LIB="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so"
+          readelf -h "$NATIVE_LIB" | grep -E 'Class:|Machine:'
+          for symbol in nativeStart nativeUrl nativeStop; do
+            llvm-nm -D "$NATIVE_LIB" | grep -q "Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_$symbol"
+          done
+          llvm-nm -D "$NATIVE_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
 
       - name: Assemble debug APK
         working-directory: android
