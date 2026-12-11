@@ -48,7 +48,7 @@ This section records the user's product brief as supplied on 2026-12-11. It is a
 
 ### 1. Game loop and time
 
-- **Time management:** continuous real-time simulation at real-world speed only. No player controls for accelerating, slowing, pausing, or manually advancing time. The server calculates trip progress from persisted `started_at` and `eta_at` timestamps; remaining distance decreases automatically. Progress continues while the Mini App is minimized or closed and is reconciled when the player returns. When the camera is viewing a city, the truck is rendered moving along that city's route; when the camera is elsewhere, simulation continues without requiring the truck to be rendered.
+- **Time management:** continuous real-time simulation at real-world speed only. No player controls for accelerating, slowing, pausing, or manually advancing time. The server calculates trip progress from persisted `started_at` and `eta_at` timestamps; remaining distance decreases automatically. Progress continues while the Mini App is minimized or closed and is reconciled when the player returns. The 3D client interpolates truck position continuously from those server timestamps instead of moving trucks in visible jumps. City-camera filtering and route-specific city rendering remain to be implemented.
 - **Finances:** starting capital; daily recurring expenses for salaries, leasing/loans, and taxes; penalties for late delivery or damaged cargo.
 - **Reputation:** score from 0 to 100%. Increase for on-time deliveries and decrease for missed deadlines. Reputation unlocks Premium and Special Cargo contract classes.
 
@@ -149,7 +149,7 @@ Generate orders with:
 - The new React/Three.js client compiles in CI.
 - The initial 3D client artifact is available from that CI run.
 - The server migration, SQL behavior against the configured PostgreSQL instance, Telegram-authenticated play, and real trip lifecycle have not yet been smoke-tested against a live database.
-- The 3D client is currently a first playable slice, not a finished recreation of the original game. It does not yet include full breakdown/rescue/repair, staff management, map navigation, persistent realtime world ticking, or polished 3D assets.
+- The 3D client is currently a first playable slice, not a finished recreation of the original game. It does not yet include full breakdown/rescue/repair, staff management, a navigable city camera/map, city-specific route rendering, or polished 3D assets.
 
 ### Remaining work
 1. Verify the latest branch head CI after the final migration SQL adjustment.
@@ -157,7 +157,7 @@ Generate orders with:
 3. Run migrations and smoke tests against the configured staging database without touching ServerHost.
 4. Complete trip state synchronization, contract rewards, vehicle wear, breakdown/rescue/repair, and driver fatigue/salary systems.
 5. Complete 3D map/camera interactions and mobile performance tuning.
-6. Implement the product brief: shared persistent Eurasian world, x1/x2/x5/pause and offline progress, economy/reputation, city-based competitive freight exchange, office tiers/branches/buildable facilities, paired crews, B2B service agreements, repair-crew dispatch and Telegram alerts.
+6. Implement the product brief: shared persistent Eurasian world, real-time-only offline progress, economy/reputation, city-based competitive freight exchange, office tiers/branches/buildable facilities, paired crews, B2B service agreements, repair-crew dispatch and Telegram alerts.
 7. Run a hosting/Telegram regression check before proposing a merge to `main`.
 
 ### Next concrete step
