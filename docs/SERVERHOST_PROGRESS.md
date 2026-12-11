@@ -231,3 +231,13 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - [x] Verified `freight-tycoon-webroot-import.zip`: archive integrity passes; root contains `index.html`, `styles.css`, `manifest.webmanifest`, `icon.svg`, `sw.js`, and `src/app.js`, `src/game.js`.
 - [ ] User imports ZIP into ServerHost `/files/www`; then verify local and public HTTPS game loading.
 - Note: this is the repository's current browser prototype, with local browser save state. It is not yet the fully connected multiplayer Telegram Mini App/backend experience.
+
+
+### Phone import confirmation — 2026-12-11
+
+- [x] User imported `freight-tycoon-webroot-import.zip` into ServerHost Web Root `/files/www`.
+- [x] User screenshots show `index.html`, `styles.css`, `manifest.webmanifest`, `icon.svg`, `sw.js`, and `src/` present in the Web Root.
+- [ ] Inspect `/files/www/src/` on device and confirm `app.js` and `game.js` are present.
+- [ ] Open local `http://127.0.0.1:8080` and verify Freight Tycoon game UI, not ServerHost placeholder.
+- [ ] Open active Cloudflare HTTPS URL and verify game UI.
+- [ ] Then test from a second device/network.
