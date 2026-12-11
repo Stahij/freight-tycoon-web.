@@ -25,6 +25,9 @@ class OpenAiCompatibleIncidentAnalyzer(
         require(uri.protocol.equals("https", ignoreCase = true)) {
             "AI provider endpoint must use HTTPS."
         }
+        require(!uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.ref == null) {
+            "AI provider endpoint must be a clean HTTPS URL without embedded credentials or query parameters."
+        }
         require(model.isNotBlank()) { "AI model name is missing." }
 
         val systemPrompt = """
@@ -60,6 +63,7 @@ class OpenAiCompatibleIncidentAnalyzer(
 
         val connection = (uri.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
+            instanceFollowRedirects = false
             connectTimeout = 12_000
             readTimeout = 20_000
             doOutput = true
