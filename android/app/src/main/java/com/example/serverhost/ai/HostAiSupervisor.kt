@@ -82,13 +82,16 @@ class HostAiSupervisor(
                         if (finding.severity.name == "CRITICAL") logs.error("ai-supervisor", message)
                         else logs.warn("ai-supervisor", message)
 
-                        analyzeIncidentIfConfigured(
-                            finding = finding,
-                            snapshot = snapshot,
-                            cpuPercent = effectiveCpu,
-                            serverRunning = isRunning,
-                            tunnelConnected = isTunnelConnected
-                        )
+                        // Keep the 15-second local sampling loop independent from network latency.
+                        scope.launch(Dispatchers.IO) {
+                            analyzeIncidentIfConfigured(
+                                finding = finding,
+                                snapshot = snapshot,
+                                cpuPercent = effectiveCpu,
+                                serverRunning = isRunning,
+                                tunnelConnected = isTunnelConnected
+                            )
+                        }
                     }
                     (activeFindings - currentCodes).forEach { code ->
                         logs.info("ai-supervisor", "Проблема устранена: $code")

@@ -501,7 +501,6 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
     var cloudModel by remember { mutableStateOf(aiPreferences.getString("cloud_model", "") ?: "") }
     var cloudKey by remember { mutableStateOf("") }
     var aiMessage by remember { mutableStateOf("") }
-    val hasCloudKey = remember { credentialVault.hasCredential() }
 
     Column(modifier.fillMaxSize().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
