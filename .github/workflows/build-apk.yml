@@ -88,9 +88,9 @@ jobs:
           NATIVE_LIB="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so"
           readelf -h "$NATIVE_LIB" | grep -E 'Class:|Machine:'
           for symbol in nativeStart nativeUrl nativeStop; do
-            llvm-nm -D "$NATIVE_LIB" | grep -q "Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_$symbol"
+            "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$NATIVE_LIB" | grep -q "Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_$symbol"
           done
-          llvm-nm -D "$NATIVE_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$NATIVE_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
 
       - name: Assemble debug APK
         working-directory: android
