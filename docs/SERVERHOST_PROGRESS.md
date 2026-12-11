@@ -304,3 +304,18 @@ The local supervisor is deterministic and remains active without a network or mo
 - [ ] Add server request/response counters and server-scoped network metrics only after the Ktor runtime exposes reliable counters.
 
 **Measurement scope:** CPU is the ServerHost app process, RAM and storage are Android device/app storage values, and network throughput uses Android device-wide TrafficStats. These values are intentionally labelled; they are not presented as server-only metrics. The local AI chat requires the downloaded model and has not yet been runtime-verified on the physical phone.
+
+
+## ServerHost 0.4.1 — AI context, UI and repeatable debug installs
+
+- [x] Root cause: Debug uses the separate package `com.example.serverhost.debug`; Release uses `com.example.serverhost`. The debug package suffix is intentionally retained so both variants can coexist.
+- [x] CI previously generated a fresh default debug signing identity on each ephemeral runner, which could make successive Debug APKs fail Android's signature check.
+- [x] Added a dedicated stable Debug signing key restored from GitHub Actions cache and reused for subsequent builds. First installation after this change requires removing the old Debug app once because its previous ephemeral signing key cannot be recovered; user data stored inside that old app will be removed by uninstall.
+- [x] Debug builds now use the stable debug signing identity. Release remains unsigned until a persistent release key is deliberately configured.
+- [x] Qwen3 output is sanitized to remove `<think>` blocks and chat-template tokens.
+- [x] AI chat receives a fresh local device telemetry snapshot and current host/tunnel state.
+- [x] AI Lab visual hierarchy, model status panel, live host/tunnel indicators and conversation panel refined.
+- [x] App version bumped to 0.4.1 / versionCode 6.
+- [ ] CI build and tests for this change.
+- [ ] Physical-device validation of AI answers and stable Debug update installation.
+- [ ] Configure production signing only after confirming the intended shared NULLARCH/ServerHost keystore; do not overwrite an existing identity.
