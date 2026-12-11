@@ -189,7 +189,14 @@ Generate orders with:
 - Dispatch tests now assert the available-contract row lock and company-scoped vehicle/driver row locks are present.
 
 ### Remaining risks / next work
-- Verify these new tests in CI.
+- CI run #271 (`48717137017`) passed after correcting an overly strict test assertion: all 38 tests passed, root checks/build passed, the 3D client build passed, and the preview artifact upload succeeded.
 - Add a real PostgreSQL integration test that races two independent transactions for one contract and one first-time company provision.
 - Review and correct economy/time semantics before adding more game features. In particular, the initial schema still contains a legacy `world_state.game_minutes_per_real_minute = 10` setting; the product brief requires real-time x1 and this legacy field must not be used to accelerate trip simulation.
 - Continue with the geographic world model only after the persistence and trip lifecycle invariants are hardened.
+
+
+### Latest verification
+- Test commit: `476da8d9883fc4e943339c8a594548fe0a1f8a9f`.
+- CI run #271 (`48717137017`): success.
+- Verified test result: 38 passed, 0 failed.
+- Root checks/build, 3D client build, and preview artifact upload all succeeded.
