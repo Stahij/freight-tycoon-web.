@@ -200,3 +200,25 @@ Generate orders with:
 - CI run #271 (`48717137017`): success.
 - Verified test result: 38 passed, 0 failed.
 - Root checks/build, 3D client build, and preview artifact upload all succeeded.
+
+
+## Real-time and dispatch safety checkpoint (2026-12-11)
+
+### Source review
+- The active trip progression in `server/fleet.js` derives progress from PostgreSQL `now()`, `started_at`, and `eta_at`; it does not read `world_state.game_minutes_per_real_minute`.
+- Route seed ETAs are derived from distance at a nominal 65 km/h. This is a real elapsed-time duration, not a game-time multiplier.
+- The legacy world clock column was still created with a default of 10. Added migration `004_realtime_x1.sql` to change its default to 1 and normalize any existing row to 1. The active trip service remains timestamp-based.
+- Found a dispatch economy race: two simultaneous dispatches for different trucks could each read the same ledger balance before charging fuel. Dispatch now locks the owning company row (`SELECT ... FOR UPDATE`) before checking the contract/resources/balance, serializing balance checks for that company.
+- Dispatch now refuses expired contracts and inactive routes in the same locked contract query.
+- Company-scoped vehicle and driver locks, contract row lock, unique trip-per-contract constraint, and ledger idempotency remain in place.
+
+### Verification
+- CI run #276 (`48718198997`) passed after updating service mocks for the new company lock and route/deadline predicates.
+- All 38 tests passed; root checks/build, 3D client build, and preview artifact upload passed.
+- This is code/CI verification only. Migration `004_realtime_x1.sql` has not yet been applied to a staging database, and no real multi-connection PostgreSQL race test has been run.
+
+### Remaining work
+1. Verify migration ordering and apply migrations on a staging database only after staging connection/configuration is explicitly identified; do not touch ServerHost or production.
+2. Add a real PostgreSQL integration test for concurrent dispatch balance checks, contract claims, and first-time starter provisioning.
+3. Review the trip lifecycle for overdue contracts, failure/penalty handling, and resource recovery.
+4. Proceed to geographic route/city data and the original game's isometric world after persistence invariants are proven.
