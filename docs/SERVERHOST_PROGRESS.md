@@ -225,3 +225,9 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - [ ] Wait for package workflow; download artifact and inspect ZIP paths/content.
 - [ ] Give user ZIP for import into ServerHost `/files/www`.
 - [ ] Verify game loads from local and public HTTPS URLs after import.
+
+- [x] Package workflow run `48694110119` succeeded; npm check/build/tests passed.
+- [x] Downloaded artifact `freight-tycoon-webroot` (ID `16477228898`) and extracted the inner import ZIP.
+- [x] Verified `freight-tycoon-webroot-import.zip`: archive integrity passes; root contains `index.html`, `styles.css`, `manifest.webmanifest`, `icon.svg`, `sw.js`, and `src/app.js`, `src/game.js`.
+- [ ] User imports ZIP into ServerHost `/files/www`; then verify local and public HTTPS game loading.
+- Note: this is the repository's current browser prototype, with local browser save state. It is not yet the fully connected multiplayer Telegram Mini App/backend experience.
