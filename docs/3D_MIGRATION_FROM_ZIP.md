@@ -222,3 +222,26 @@ Generate orders with:
 2. Add a real PostgreSQL integration test for concurrent dispatch balance checks, contract claims, and first-time starter provisioning.
 3. Review the trip lifecycle for overdue contracts, failure/penalty handling, and resource recovery.
 4. Proceed to geographic route/city data and the original game's isometric world after persistence invariants are proven.
+
+
+## Unified main checkpoint (2026-12-11)
+
+### Completed
+- Pull request #1 merged successfully: `freight-tycoon-3d-migration` -> `main`.
+- Merge commit: `dfafcd8bded5f584834f3a734b24f1498006da60`.
+- The merge brought 65 commits / 21 changed files into the unified main branch.
+- The source prototype branch `freight-tycoon-3d-migration` is retained as a reference/source box.
+- The separate `serverhost/android-hosting` branch remains unchanged at `fcad38479948beba7bb4ec213e5235a6ded0ce13`.
+- No hosting provider, external runtime, database, Android ServerHost code, hosting script, port, or Cloudflare Tunnel setting was changed as part of this merge.
+- Latest pre-merge CI for the integrated head passed: 38 tests, root checks/build, and 3D client build.
+
+### Current source-of-truth rule
+- `main` is the unified active game code line.
+- Separate prototype branches and source archives are reference material. Extract useful features/assets/code from them into `main); do not develop a disconnected replacement game in a new branch.
+- Preserve the existing self-hosted ServerHost path. Do not introduce or configure alternative hosting infrastructure unless the user explicitly changes this instruction.
+
+### Remaining work / next concrete step
+1. Reconcile the existing self-hosted runtime with the unified `main` code by inspecting its actual deployment path and current configuration read-only.
+2. Confirm the live PostgreSQL connection target and migration state before running any migration. Never infer the target from unrelated cloud projects.
+3. Run a safe smoke test through the existing host without modifying ServerHost or tunnel configuration.
+4. Continue game implementation in `main): full route/city world, real-time trip lifecycle hardening, contract market, fleet/personnel/economy, breakdown/rescue/repair, and the original game's isometric visual direction.
