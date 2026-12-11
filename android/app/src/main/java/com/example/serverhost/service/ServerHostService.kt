@@ -102,7 +102,7 @@ class ServerHostService : Service() {
         serviceScope.launch {
             logs.events.collect { ServerHostRuntime.appendLog(it) }
         }
-        tunnel = CloudflareTunnelManager(filesDir, logs)
+        tunnel = CloudflareTunnelManager(applicationContext, filesDir, logs)
         aiSupervisor = HostAiSupervisor(
             context = applicationContext,
             logs = logs,
