@@ -152,3 +152,19 @@ The failed run did not reach APK assembly. The web checks are green; the Android
 - [ ] Inspect native logs on device if connection fails; source-level success is not runtime acceptance.
 
 The previous successful APK proves only that the Rust library can be built and packaged. It did not contain the ServerHost JNI bridge and must not be treated as a working tunnel release. The latest commits now add that bridge and route the Kotlin tunnel manager through it; device validation remains mandatory.
+
+
+## Latest implementation update — 2026-12-11 (JNI bridge verified in APK)
+
+- [x] Android workflow run 48684703809 completed successfully on branch `serverhost/android-hosting`, commit `a2e499d8fc037ff56c875c3d994a4f775c1be0fe`.
+- [x] All Android workflow steps passed, including Gradle configuration, Ktor HTTP smoke tests, ARM64 Rust native build, APK assembly, native JNI export verification and artifact upload.
+- [x] Freight Tycoon web checks run 48684703905 passed.
+- [x] Downloaded artifact `serverhost-debug-apk` (artifact 16473213049) and inspected the actual APK archive.
+- [x] Confirmed APK packages both `lib/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so` and `lib/arm64-v8a/libserverhost_jni.so`.
+- [x] ELF inspection confirms both libraries are ELF64/AArch64; JNI bridge has a dynamic dependency on the Rust Quick Tunnel library.
+- [x] Confirmed exported JNI functions `nativeStart`, `nativeUrl`, `nativeStop` in `libserverhost_jni.so`; confirmed the TLS platform-verifier JNI entrypoint and `quick_tunnel_start/url/stop` in the Rust library.
+- [ ] Install this APK on the physical phone and verify TLS verifier initialization, tunnel registration, public HTTPS response and graceful shutdown.
+- [ ] Verify local HTTP/static file serving on the physical device.
+- [ ] Continue WebSocket and ZIP safety automated tests, then service lifecycle and Telegram runtime validation.
+
+The JNI symbol issue is resolved at build and APK-linkage level. This does not yet prove that the Quick Tunnel can connect from the physical Android device; keep tunnel runtime acceptance open.
