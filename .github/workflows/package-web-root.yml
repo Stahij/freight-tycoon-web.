@@ -1,0 +1,30 @@
+name: Package Freight Tycoon Web Root
+on:
+  push:
+    branches: [serverhost/android-hosting]
+  workflow_dispatch:
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - run: npm run check
+      - run: npm run build
+      - run: npm test
+      - name: Assemble static Web Root
+        run: |
+          mkdir -p package/src
+          cp index.html styles.css manifest.webmanifest icon.svg sw.js package/
+          cp src/app.js src/game.js package/src/
+          cd package
+          zip -r ../freight-tycoon-webroot.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: freight-tycoon-webroot
+          path: freight-tycoon-webroot.zip
+          if-no-files-found: error
+          retention-days: 14
