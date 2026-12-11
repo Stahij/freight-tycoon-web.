@@ -38,7 +38,7 @@ test('dispatch reserves resources, sets ETA and charges fuel', async () => {
   assert.deepEqual(companyLock.params, ['company-1']);
   const claim = pool.calls.find(c => c.sql.includes('SELECT c.*,r.distance_km'));
   assert.ok(claim.sql.includes("c.deadline_at>now() AND r.active=true"));
-  assert.ok(claim.sql.includes("WHERE c.id=$1 AND c.status='available' FOR UPDATE OF c"));
+  assert.ok(claim.sql.includes("WHERE c.id=$1 AND c.status='available' AND c.deadline_at>now() AND r.active=true FOR UPDATE OF c"));
   const vehicleLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM vehicles'));
   const driverLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM employees'));
   assert.ok(vehicleLock.sql.includes('company_id=$2 FOR UPDATE'));
@@ -53,6 +53,7 @@ test('dispatch reserves resources, sets ETA and charges fuel', async () => {
 
 test('dispatch rolls back when the company cannot afford fuel', async () => {
   const pool = makePool(sql => {
+    if (sql.startsWith('SELECT id FROM companies')) return { rows: [{ id: 'company-1' }], rowCount: 1 };
     if (sql.includes('SELECT c.*,r.distance_km')) return { rows: [contract], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM vehicles')) return { rows: [vehicle], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM employees')) return { rows: [driver], rowCount: 1 };
@@ -70,6 +71,7 @@ test('dispatch rolls back when the company cannot afford fuel', async () => {
 
 test('dispatch rejects a busy vehicle before creating a trip', async () => {
   const pool = makePool(sql => {
+    if (sql.startsWith('SELECT id FROM companies')) return { rows: [{ id: 'company-1' }], rowCount: 1 };
     if (sql.includes('SELECT c.*,r.distance_km')) return { rows: [contract], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM vehicles')) return { rows: [{ ...vehicle, status: 'in_trip' }], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM employees')) return { rows: [driver], rowCount: 1 };
