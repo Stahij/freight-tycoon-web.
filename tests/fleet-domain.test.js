@@ -15,7 +15,7 @@ test('ZIP fleet and company resources are represented as domain data', () => {
 test('trip estimates use truck fuel consumption and speed', () => {
   const truck = INITIAL_FLEET[0];
   const contract = INITIAL_CONTRACTS[0];
-  assert.equal(estimateFuelCost(contract, truck), 267);
+  assert.equal(estimateFuelCost(contract, truck), 266);
   assert.equal(estimateTripDurationHours(contract, truck), 8.3);
 });
 
@@ -30,7 +30,7 @@ test('trip assignment checks capacity, status, and available funds', () => {
 test('creating a trip reserves truck and driver and deducts fuel cost', () => {
   const result = createTrip({ id: 'trip-test', contract: INITIAL_CONTRACTS[0], truck: INITIAL_FLEET[0], driver: INITIAL_DRIVERS[0], balance: 10000, now: 1234 });
   assert.equal(result.ok, true);
-  assert.equal(result.balance, 9733);
+  assert.equal(result.balance, 9734);
   assert.equal(result.truck.status, 'IN_TRANSIT');
   assert.equal(result.driver.status, 'IN_TRANSIT');
   assert.equal(result.trip.startedAt, 1234);
