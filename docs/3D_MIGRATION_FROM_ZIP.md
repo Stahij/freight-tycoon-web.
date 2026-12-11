@@ -169,4 +169,7 @@ Generate orders with:
 - Added a city selector to the 3D scene; it filters truck visibility to active trips connected to the selected city. Trips remain server-driven and continue progressing regardless of the selected view.
 - This is a first endpoint-based viewing filter on the existing prototype scene. It does not yet provide a real geographic camera, intermediate route stops, or a full city/map model.
 - CI run #255 (`48714062060`) passed on commit `fd968e93581832e7c04f69da755c7ae697c95e99`. Earlier run #254 failed at the 3D build; the latest run is the successful verification.
-- Next: run CI for this city-view change, then add service-level tests for dispatch and real-time world progression.
+- CI run #263 (`48715210509`) passed on commit `0e8fe80a74853edc952cb48f3012019709b41360`; root checks/build, all 33 existing tests, 3D build, and preview artifact upload succeeded.
+- Added a company-scoped PostgreSQL advisory transaction lock to starter provisioning to prevent concurrent first-load requests from duplicating the starter branch/fleet/drivers.
+- Added mock-PostgreSQL service tests for successful dispatch, insufficient-funds rollback, busy-vehicle rejection, elapsed-time distance progression, completion state updates, and idempotent reward insertion.
+- Next: run CI for the new service-level tests; then inspect and harden real staging behavior before any deployment.
