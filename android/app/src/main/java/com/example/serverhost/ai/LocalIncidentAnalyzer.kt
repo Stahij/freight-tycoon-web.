@@ -59,8 +59,8 @@ $safeMessage<|im_end|>
         return raw
             .replace(Regex("(?is)<think>.*?(?:</think>|$)"), "")
             .replace(Regex("(?i)</?think>"), "")
-            .replace(Regex("<\\\\|(?:im_start|im_end|fim_suffix|ghissue)[^>]*\\\\|>"), "")
-            .replace(Regex("(?m)^\\\\s*(analysis|final)\\\\s*$"), "")
+            .replace(Regex("<\\|(?:im_start|im_end|fim_suffix|ghissue)[^>]*\\|>"), "")
+            .replace(Regex("(?m)^\\s*(analysis|final)\\s*$"), "")
             .trim()
     }
 
