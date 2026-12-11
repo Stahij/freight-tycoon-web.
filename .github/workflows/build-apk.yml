@@ -43,6 +43,25 @@ jobs:
         with:
           gradle-version: "8.14.3"
 
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/serverhost-debug.keystore
+          key: serverhost-debug-signing-v1
+
+      - name: Create stable debug signing key if missing
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -s "$HOME/.android/serverhost-debug.keystore" ]; then
+            keytool -genkeypair -v \
+              -keystore "$HOME/.android/serverhost-debug.keystore" \
+              -storepass serverhost-debug \
+              -alias serverhost-debug \
+              -keypass serverhost-debug \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=ServerHost Debug,O=ServerHost,C=KZ"
+          fi
+
       - name: Verify Gradle configuration
         working-directory: android
         run: gradle --no-daemon projects
