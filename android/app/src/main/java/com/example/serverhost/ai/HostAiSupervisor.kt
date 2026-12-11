@@ -81,11 +81,18 @@ class HostAiSupervisor(
                         val message = "${finding.message} Рекомендация: ${finding.recommendedAction}"
                         if (finding.severity.name == "CRITICAL") logs.error("ai-supervisor", message)
                         else logs.warn("ai-supervisor", message)
-
+                    }
+                    // One cloud request per sample, even when several local rules fire together.
+                    val primaryFinding = newFindings.maxByOrNull { it.severity.ordinal }
+                    if (primaryFinding != null) {
+                        val incidentSummary = newFindings.joinToString(" | ") {
+                            "${it.code}: ${it.message}"
+                        }.take(1_000)
                         // Keep the 15-second local sampling loop independent from network latency.
                         scope.launch(Dispatchers.IO) {
                             analyzeIncidentIfConfigured(
-                                finding = finding,
+                                finding = primaryFinding,
+                                incidentSummary = incidentSummary,
                                 snapshot = snapshot,
                                 cpuPercent = effectiveCpu,
                                 serverRunning = isRunning,
@@ -117,6 +124,7 @@ class HostAiSupervisor(
 
     private suspend fun analyzeIncidentIfConfigured(
         finding: com.serverhost.core.monitoring.HostFinding,
+        incidentSummary: String,
         snapshot: com.example.serverhost.telemetry.DeviceTelemetrySnapshot,
         cpuPercent: Double,
         serverRunning: Boolean,
@@ -137,7 +145,7 @@ class HostAiSupervisor(
             createdAtEpochMs = snapshot.capturedAtEpochMs,
             findingCode = finding.code,
             severity = finding.severity,
-            summary = finding.message,
+            summary = incidentSummary,
             telemetry = mapOf(
                 "availableMemoryMb" to snapshot.systemMemoryAvailableMb.toString(),
                 "totalMemoryMb" to snapshot.systemMemoryTotalMb.toString(),
