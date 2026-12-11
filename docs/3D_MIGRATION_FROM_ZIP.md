@@ -171,5 +171,5 @@ Generate orders with:
 - CI run #255 (`48714062060`) passed on commit `fd968e93581832e7c04f69da755c7ae697c95e99`. Earlier run #254 failed at the 3D build; the latest run is the successful verification.
 - CI run #263 (`48715210509`) passed on commit `0e8fe80a74853edc952cb48f3012019709b41360`; root checks/build, all 33 existing tests, 3D build, and preview artifact upload succeeded.
 - Added a company-scoped PostgreSQL advisory transaction lock to starter provisioning to prevent concurrent first-load requests from duplicating the starter branch/fleet/drivers.
-- Added mock-PostgreSQL service tests for successful dispatch, insufficient-funds rollback, busy-vehicle rejection, elapsed-time distance progression, completion state updates, and idempotent reward insertion.
-- Next: run CI for the new service-level tests; then inspect and harden real staging behavior before any deployment.
+- Added `tests/fleet-service.test.js` with mock-PostgreSQL coverage for successful dispatch, insufficient-funds rollback, busy-vehicle rejection, elapsed-time distance progression, completion state updates, and idempotent reward insertion. The CI run on the preceding commit did not yet include this newly added file; the next push is the required verification.
+- Next: verify the service-test CI run; then inspect and harden real staging behavior before any deployment.
