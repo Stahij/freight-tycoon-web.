@@ -69,28 +69,25 @@ jobs:
           git clone https://github.com/ai-tech-db/cloudflare-quick-tunnel-android.git /tmp/quick-tunnel
           git -C /tmp/quick-tunnel checkout 485e881417e96dad8675ad51cedc880c371d9fd7
           cd /tmp/quick-tunnel/rust/cloudflare-quick-tunnel-rs-v2
-          cp "$GITHUB_WORKSPACE/android/app/src/main/cpp/qttunnel_jni.c" ./qttunnel_jni.c
-          printf '\n[build-dependencies]\ncc = "1"\n' >> Cargo.toml
-          cat > build.rs <<'EOF'
-          fn main() {
-              let out_dir = std::env::var("OUT_DIR").expect("OUT_DIR is set by Cargo");
-              cc::Build::new()
-                  .file("qttunnel_jni.c")
-                  .flag("-std=c11")
-                  .cargo_metadata(false)
-                  .compile("qttunnel_jni");
-              println!("cargo:rustc-link-search=native={out_dir}");
-              println!("cargo:rustc-link-lib=static:+whole-archive=qttunnel_jni");
-          }
-          EOF
+          NATIVE_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$NATIVE_DIR"
           sed -i 's/Java_com_aitechdb_ghostchat_MainActivity_initRustlsPlatformVerifier/Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_initRustlsPlatformVerifier/' src/lib.rs
           cargo ndk -t arm64-v8a -o "$GITHUB_WORKSPACE/android/app/src/main/jniLibs" build --release
-          NATIVE_LIB="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so"
+          NATIVE_LIB="$NATIVE_DIR/libdl_cloudflare_quick_tunnel_v2.so"
+          NDK_CLANG="$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          "$NDK_CLANG" -shared -fPIC \
+            -I "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/include" \
+            "$GITHUB_WORKSPACE/android/app/src/main/cpp/qttunnel_jni.c" \
+            -L "$NATIVE_DIR" -ldl_cloudflare_quick_tunnel_v2 \
+            -Wl,-soname,libserverhost_jni.so \
+            -o "$NATIVE_DIR/libserverhost_jni.so"
           readelf -h "$NATIVE_LIB" | grep -E 'Class:|Machine:'
+          JNI_LIB="$NATIVE_DIR/libserverhost_jni.so"
+          readelf -h "$JNI_LIB" | grep -E 'Class:|Machine:'
           for symbol in nativeStart nativeUrl nativeStop; do
-            "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$NATIVE_LIB" | grep -q "Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_$symbol"
+            "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$JNI_LIB" | grep -q "Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_$symbol"
           done
-          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$NATIVE_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$JNI_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
 
       - name: Assemble debug APK
         working-directory: android
@@ -100,7 +97,7 @@ jobs:
         working-directory: android
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so'
+          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/arm64-v8a/lib(dl_cloudflare_quick_tunnel_v2|serverhost_jni).so'
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
