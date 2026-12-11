@@ -286,3 +286,21 @@ The local supervisor is deterministic and remains active without a network or mo
 - [ ] Download the model and run self-test on the physical phone.
 - [ ] Measure first-load time, tokens/sec, peak RAM, temperature and stability during repeated incident analysis.
 - [ ] Configure a stable release signing key before distributing an installable release APK.
+
+## ServerHost 0.4.0 — Modern Control Center UI (2026-12-11)
+
+- [x] Replaced the default Material dark palette with a branded dark navy / mint / electric-blue visual system.
+- [x] Added five-section navigation: Host, Files, AI Lab, Events, Settings.
+- [x] Rebuilt the host dashboard with service state, start/stop controls, editable HTTP port, Quick Tunnel state and public URL copy.
+- [x] Added live five-second telemetry sampling and trend charts for app-process CPU time, system RAM use and app storage use.
+- [x] Added device-wide network throughput, clearly labelled as device traffic rather than server-only traffic.
+- [x] Added device details including Android/API version, app memory, system memory, storage, battery temperature when available, and device uptime.
+- [x] Added a dedicated local AI Lab screen with on-device Qwen3 download and a local llama.cpp chat call. The assistant is explicitly read-only and cannot execute hosting actions.
+- [x] Bumped Android app version to 0.4.0 (versionCode 5).
+- [ ] Verify the complete Android CI build, tests, APK assembly and native library packaging for the new UI.
+- [ ] Install 0.4.0-debug on the physical Android device and inspect layout, scrolling, touch targets, telemetry refresh and thermal/memory impact.
+- [ ] Download/install the 484 MB model and verify a real local chat inference on the phone.
+- [ ] Extend incident history with structured persistent records and AI diagnosis detail; current dashboard surfaces the real existing supervisor log events.
+- [ ] Add server request/response counters and server-scoped network metrics only after the Ktor runtime exposes reliable counters.
+
+**Measurement scope:** CPU is the ServerHost app process, RAM and storage are Android device/app storage values, and network throughput uses Android device-wide TrafficStats. These values are intentionally labelled; they are not presented as server-only metrics. The local AI chat requires the downloaded model and has not yet been runtime-verified on the physical phone.
