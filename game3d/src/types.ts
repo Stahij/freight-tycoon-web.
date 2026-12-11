@@ -1,3 +1,3 @@
 export type TruckItem = { id:string; name:string; status:string; maxTons:number; speedKmh:number; fuelPer100km:number; engineCond:number; chassisCond:number; tiresCond:number };
 export type ContractItem = { id:string; origin:string; destination:string; distanceKm:number; cargo:string; tons:number; reward:number; deadlineHours:number };
-export type ActiveTrip = { id:string; truckId:string; contractId:string; progress:number; startedAt?:string; etaAt?:string; status:string };
+export type ActiveTrip = { id:string; truckId:string; contractId:string; origin:string; destination:string; progress:number; startedAt?:string; etaAt?:string; status:string };
