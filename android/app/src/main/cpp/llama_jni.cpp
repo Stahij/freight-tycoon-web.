@@ -40,8 +40,6 @@ Java_com_example_serverhost_ai_LocalLlmNative_nativeLoadModel(JNIEnv *env, jobje
 
     llama_model_params mp = llama_model_default_params();
     mp.n_gpu_layers = 0;
-    mp.use_mmap = true;
-    mp.use_mlock = false;
     g_model = llama_model_load_from_file(path, mp);
     env->ReleaseStringUTFChars(modelPath, path);
     if (!g_model) return javaString(env, "llama.cpp could not load the GGUF model.");
