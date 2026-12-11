@@ -15,6 +15,7 @@ internal class CloudflareQuickTunnelNative {
     companion object {
         init {
             System.loadLibrary("dl_cloudflare_quick_tunnel_v2")
+            System.loadLibrary("serverhost_jni")
         }
     }
 }
