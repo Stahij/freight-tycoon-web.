@@ -37,12 +37,13 @@ export function createFleetService({pool}){
   },
   async getState(companyId){
    await this.ensureStarter(companyId);
+   await this.advanceWorld(companyId);
    const [company,vehicles,drivers,contracts,trips,balance]=await Promise.all([
     pool.query('SELECT id,name,reputation FROM companies WHERE id=$1',[companyId]),
     pool.query("SELECT id,model AS name,capacity_kg AS capacity,condition,status FROM vehicles WHERE company_id=$1 ORDER BY created_at",[companyId]),
     pool.query("SELECT id,full_name AS name,skill,fatigue,status FROM employees WHERE company_id=$1 AND role='driver' ORDER BY created_at",[companyId]),
     pool.query("SELECT c.id,c.cargo_type AS cargo,c.cargo_weight_kg AS weight,c.reward_minor AS reward,c.deadline_at AS deadline,a.name AS origin,b.name AS destination,r.distance_km AS distance FROM contracts c JOIN cities a ON a.id=c.origin_city_id JOIN cities b ON b.id=c.destination_city_id JOIN routes r ON r.origin_city_id=a.id AND r.destination_city_id=b.id WHERE c.status='available' OR (c.accepted_by_company_id=$1 AND c.status IN ('accepted','in_transit')) ORDER BY c.deadline_at LIMIT 30",[companyId]),
-    pool.query("SELECT t.id,t.contract_id,t.status,t.distance_total_km AS distance,t.distance_remaining_km AS remaining,t.eta_at,v.model AS truck_name,e.full_name AS driver_name,c.cargo_type AS cargo,a.name AS origin,b.name AS destination FROM trips t JOIN vehicles v ON v.id=t.vehicle_id JOIN employees e ON e.id=t.driver_id JOIN contracts c ON c.id=t.contract_id JOIN cities a ON a.id=c.origin_city_id JOIN cities b ON b.id=c.destination_city_id WHERE t.company_id=$1 AND t.status='in_transit' ORDER BY t.started_at",[companyId]),
+    pool.query("SELECT t.id,t.contract_id,t.status,t.distance_total_km AS distance,t.distance_remaining_km AS remaining,t.started_at,t.eta_at,v.model AS truck_name,e.full_name AS driver_name,c.cargo_type AS cargo,a.name AS origin,b.name AS destination FROM trips t JOIN vehicles v ON v.id=t.vehicle_id JOIN employees e ON e.id=t.driver_id JOIN contracts c ON c.id=t.contract_id JOIN cities a ON a.id=c.origin_city_id JOIN cities b ON b.id=c.destination_city_id WHERE t.company_id=$1 AND t.status='in_transit' ORDER BY t.started_at",[companyId]),
     pool.query('SELECT COALESCE(sum(amount_minor),0)::bigint AS amount FROM ledger_entries WHERE company_id=$1',[companyId])
    ]);
    return {company:company.rows[0],vehicles:vehicles.rows,drivers:drivers.rows,contracts:contracts.rows,trips:trips.rows,balance:Number(balance.rows[0].amount)/100};
@@ -51,12 +52,13 @@ export function createFleetService({pool}){
    const client=await pool.connect();
    try{
     await client.query('BEGIN');
-    const active=await client.query("SELECT t.id,t.contract_id,t.vehicle_id,t.driver_id,t.distance_total_km,t.distance_remaining_km,c.reward_minor FROM trips t JOIN contracts c ON c.id=t.contract_id WHERE t.company_id=$1 AND t.status='in_transit' FOR UPDATE OF t",[companyId]);
+    const active=await client.query("SELECT t.id,t.contract_id,t.vehicle_id,t.driver_id,t.distance_total_km,t.distance_remaining_km,t.started_at,t.eta_at,c.reward_minor,GREATEST(1,EXTRACT(EPOCH FROM (t.eta_at-t.started_at))) AS duration_seconds,GREATEST(0,EXTRACT(EPOCH FROM (now()-t.started_at))) AS elapsed_seconds FROM trips t JOIN contracts c ON c.id=t.contract_id WHERE t.company_id=$1 AND t.status='in_transit' FOR UPDATE OF t",[companyId]);
     for(const t of active.rows){
-     const remaining=Math.max(0,t.distance_remaining_km-Math.max(1,Math.ceil(t.distance_total_km*0.08)));
+     const ratio=Math.min(1,Number(t.elapsed_seconds)/Number(t.duration_seconds));
+     const remaining=Math.max(0,Number(t.distance_total_km)*(1-ratio));
      await client.query('UPDATE trips SET distance_remaining_km=$2 WHERE id=$1',[t.id,remaining]);
-     if(remaining===0){
-      await client.query("UPDATE trips SET status='completed',completed_at=now() WHERE id=$1",[t.id]);
+     if(ratio>=1){
+      await client.query("UPDATE trips SET status='completed',distance_remaining_km=0,completed_at=now() WHERE id=$1",[t.id]);
       await client.query("UPDATE contracts SET status='completed',completed_at=now() WHERE id=$1",[t.contract_id]);
       await client.query("UPDATE vehicles SET status='available',condition=GREATEST(15,condition-2.5) WHERE id=$1",[t.vehicle_id]);
       await client.query("UPDATE employees SET status='available',fatigue=GREATEST(0,fatigue-10) WHERE id=$1",[t.driver_id]);
