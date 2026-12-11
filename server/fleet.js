@@ -73,7 +73,10 @@ export function createFleetService({pool}){
    const client=await pool.connect();
    try{
     await client.query('BEGIN');
-    const contract=(await client.query("SELECT c.*,r.distance_km,r.estimated_minutes FROM contracts c JOIN routes r ON r.origin_city_id=c.origin_city_id AND r.destination_city_id=c.destination_city_id WHERE c.id=$1 AND c.status='available' FOR UPDATE OF c",[contractId])).rows[0];
+    // Serialize a company's dispatches so concurrent fuel checks cannot overspend its ledger balance.
+    const company=(await client.query('SELECT id FROM companies WHERE id=$1 FOR UPDATE',[companyId])).rows[0];
+    if(!company) throw Object.assign(new Error('Компания не найдена.'),{code:'COMPANY_NOT_FOUND'});
+    const contract=(await client.query("SELECT c.*,r.distance_km,r.estimated_minutes FROM contracts c JOIN routes r ON r.origin_city_id=c.origin_city_id AND r.destination_city_id=c.destination_city_id WHERE c.id=$1 AND c.status='available' AND c.deadline_at>now() AND r.active=true FOR UPDATE OF c",[contractId])).rows[0];
     const vehicle=(await client.query("SELECT * FROM vehicles WHERE id=$1 AND company_id=$2 FOR UPDATE",[vehicleId,companyId])).rows[0];
     const driver=(await client.query("SELECT * FROM employees WHERE id=$1 AND company_id=$2 AND role='driver' FOR UPDATE",[driverId,companyId])).rows[0];
     if(!contract||!vehicle||!driver) throw Object.assign(new Error('Рейс или ресурс уже недоступен.'),{code:'RESOURCE_UNAVAILABLE'});
