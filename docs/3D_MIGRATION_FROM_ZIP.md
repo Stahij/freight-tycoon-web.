@@ -48,7 +48,7 @@ This section records the user's product brief as supplied on 2026-12-11. It is a
 
 ### 1. Game loop and time
 
-- **Time management:** continuous real-time simulation at real-world speed only. No player controls for accelerating, slowing, pausing, or manually advancing time. The server calculates trip progress from persisted `started_at` and `eta_at` timestamps; remaining distance decreases automatically. Progress continues while the Mini App is minimized or closed and is reconciled when the player returns. The 3D client interpolates truck position continuously from those server timestamps instead of moving trucks in visible jumps. City-camera filtering and route-specific city rendering remain to be implemented.
+- **Time management:** continuous real-time simulation at real-world speed only. No player controls for accelerating, slowing, pausing, or manually advancing time. The server calculates trip progress from persisted `started_at` and `eta_at` timestamps; remaining distance decreases automatically. Progress continues while the Mini App is minimized or closed and is reconciled when the player returns. The 3D client interpolates truck position continuously from those server timestamps instead of moving trucks in visible jumps. The first city selector filters visible trucks to trips whose origin or destination matches the selected city; this is an endpoint filter on the prototype depot scene, not yet a navigable Eurasian map or route-specific city rendering.
 - **Finances:** starting capital; daily recurring expenses for salaries, leasing/loans, and taxes; penalties for late delivery or damaged cargo.
 - **Reputation:** score from 0 to 100%. Increase for on-time deliveries and decrease for missed deadlines. Reputation unlocks Premium and Special Cargo contract classes.
 
@@ -162,3 +162,11 @@ Generate orders with:
 
 ### Next concrete step
 - Validate the latest branch head and then add service-level tests for dispatch and world progression before attempting any deployment or merge.
+
+## Latest checkpoint (2026-12-11, city view slice)
+
+- Added origin and destination fields to the client active-trip model and mapped them from the server response.
+- Added a city selector to the 3D scene; it filters truck visibility to active trips connected to the selected city. Trips remain server-driven and continue progressing regardless of the selected view.
+- This is a first endpoint-based viewing filter on the existing prototype scene. It does not yet provide a real geographic camera, intermediate route stops, or a full city/map model.
+- CI run #255 (`48714062060`) passed on commit `fd968e93581832e7c04f69da755c7ae697c95e99`. Earlier run #254 failed at the 3D build; the latest run is the successful verification.
+- Next: run CI for this city-view change, then add service-level tests for dispatch and real-time world progression.
