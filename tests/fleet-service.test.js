@@ -32,6 +32,12 @@ test('dispatch reserves resources, sets ETA and charges fuel', async () => {
   const result = await createFleetService({ pool }).dispatch('company-1', 'contract-1', 'truck-1', 'driver-1');
 
   assert.equal(result.id, 'trip-1');
+  const claim = pool.calls.find(c => c.sql.includes('SELECT c.*,r.distance_km'));
+  assert.match(claim.sql, /WHERE c\\.id=\\$1 AND c\\.status='available' FOR UPDATE OF c/);
+  const vehicleLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM vehicles'));
+  const driverLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM employees'));
+  assert.match(vehicleLock.sql, /company_id=\\$2 FOR UPDATE/);
+  assert.match(driverLock.sql, /company_id=\\$2 AND role='driver' FOR UPDATE/);
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE contracts SET status='in_transit'")));
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE vehicles SET status='in_trip'")));
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE employees SET status='working'")));
@@ -96,4 +102,25 @@ test('world progression updates distance and completes trips from elapsed real t
   assert.deepEqual(reward.params, ['company-1', 9000, 'trip-done', 'reward-trip-done']);
   assert.match(reward.sql, /ON CONFLICT\(company_id,idempotency_key\) DO NOTHING/);
   assert.ok(pool.calls.some(c => c.sql === 'COMMIT'));
+});
+
+
+test('starter provisioning takes a company-scoped transaction lock before checking starter records', async () => {
+  const pool = makePool(sql => {
+    if (sql.startsWith('SELECT id FROM branches')) return { rows: [{ id: 'branch-1' }], rowCount: 1 };
+    if (sql.startsWith('SELECT count(*)::int AS n FROM vehicles')) return { rows: [{ n: 3 }], rowCount: 1 };
+    if (sql.includes("role='driver'")) return { rows: [{ n: 3 }], rowCount: 1 };
+    if (sql.startsWith('SELECT count(*)::int AS n FROM ledger_entries')) return { rows: [{ n: 1 }], rowCount: 1 };
+    return { rows: [], rowCount: 1 };
+  });
+
+  await createFleetService({ pool }).ensureStarter('company-lock-test');
+
+  const lockIndex = pool.calls.findIndex(c => c.sql.includes('pg_advisory_xact_lock(hashtextextended($1, 0))'));
+  const branchIndex = pool.calls.findIndex(c => c.sql.startsWith('SELECT id FROM branches'));
+  assert.ok(lockIndex > 0, 'company lock must be acquired after BEGIN');
+  assert.ok(branchIndex > lockIndex, 'starter checks must run after the lock');
+  assert.deepEqual(pool.calls[lockIndex].params, ['company-lock-test']);
+  assert.equal(pool.calls[0].sql, 'BEGIN');
+  assert.equal(pool.calls.at(-1).sql, 'COMMIT');
 });
