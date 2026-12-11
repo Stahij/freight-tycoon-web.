@@ -68,6 +68,7 @@ export function createHttpServer({
   checkDatabase = async () => true,
   auth = null,
   companyService = null,
+  fleetService = null,
   bot = null,
   webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET,
   secureCookies = process.env.NODE_ENV === 'production'
@@ -216,6 +217,35 @@ export function createHttpServer({
             error: error.statusCode === 400 ? 'invalid_json' : 'internal_error'
           });
         }
+      }
+      return;
+    }
+
+    if ((request.method === 'GET' && url.pathname === '/api/game/state') || (request.method === 'POST' && url.pathname === '/api/game/dispatch')) {
+      if (!auth || !companyService || !fleetService) {
+        sendJson(response, 503, { error: 'game_unavailable' });
+        return;
+      }
+      try {
+        const user = await auth.getUserBySession(getCookie(request, SESSION_COOKIE));
+        if (!user) { sendJson(response, 401, { error: 'unauthorized' }); return; }
+        const company = await companyService.getForUser(user.id);
+        if (!company) { sendJson(response, 404, { error: 'company_not_found' }); return; }
+        if (request.method === 'GET') {
+          sendJson(response, 200, { game: await fleetService.getState(company.id) });
+          return;
+        }
+        const body = await readJsonBody(request);
+        if (!body || typeof body.contractId !== 'string' || typeof body.vehicleId !== 'string' || typeof body.driverId !== 'string') {
+          sendJson(response, 400, { error: 'dispatch_fields_required' }); return;
+        }
+        const trip = await fleetService.dispatch(company.id, body.contractId, body.vehicleId, body.driverId);
+        sendJson(response, 201, { trip, game: await fleetService.getState(company.id) });
+      } catch (error) {
+        const status = error.code === 'RESOURCE_UNAVAILABLE' ? 409
+          : error.code === 'RESOURCE_NOT_READY' || error.code === 'INSUFFICIENT_FUNDS' ? 400
+          : error.statusCode ?? 500;
+        sendJson(response, status, { error: error.code?.toLowerCase() ?? 'game_request_failed' });
       }
       return;
     }
