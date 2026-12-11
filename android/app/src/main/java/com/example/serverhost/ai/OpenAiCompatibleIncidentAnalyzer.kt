@@ -74,7 +74,7 @@ class OpenAiCompatibleIncidentAnalyzer(
             val responseText = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(32_000) }.orEmpty()
             if (status !in 200..299) {
-                throw IllegalStateException("AI provider returned HTTP $status: ${responseText.take(500)}")
+                throw IllegalStateException("AI provider returned HTTP $status.")
             }
             val content = JSONObject(responseText)
                 .getJSONArray("choices")

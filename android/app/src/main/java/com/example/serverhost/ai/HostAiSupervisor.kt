@@ -15,7 +15,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.UUID
 
 /**
@@ -152,9 +152,9 @@ class HostAiSupervisor(
 
         try {
             publishStatus("Локальный мониторинг · ИИ анализирует инцидент")
-            val diagnosis = withTimeout(25_000L) {
+            val diagnosis = withTimeoutOrNull(25_000L) {
                 OpenAiCompatibleIncidentAnalyzer(endpoint, model, apiKey).analyze(report)
-            }
+            } ?: throw IllegalStateException("AI provider request timed out after 25 seconds.")
             logs.info(
                 "ai-analysis",
                 "Диагноз (${diagnosis.confidencePercent}%): ${diagnosis.explanation} " +
