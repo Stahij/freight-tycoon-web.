@@ -176,3 +176,15 @@ The JNI symbol issue is resolved at build and APK-linkage level. This does not y
 - [x] Set Android `versionCode = 3` and `versionName = "0.2.1"` on `serverhost/android-hosting` (commit `f901058cf94998545ba0fdec05b7b6b16263f92f`).
 - [ ] Re-run Android CI and inspect the produced APK metadata to confirm version 0.2.1 / versionCode 3.
 - [ ] Verify the new 0.2.1 APK on the physical phone: local HTTP and Cloudflare Quick Tunnel public HTTPS.
+
+
+## ServerHost 0.2.1 debug APK built — 2026-12-11
+
+- [x] Android workflow run 48686869005 completed successfully for commit `f901058cf94998545ba0fdec05b7b6b16263f92f` on `serverhost/android-hosting`.
+- [x] Gradle configuration, Ktor HTTP smoke test, ARM64 Rust build, APK assembly, JNI export check and artifact upload all passed.
+- [x] Artifact `serverhost-debug-apk`, ID `16475121692`, downloaded and unpacked; APK is 30,909,259 bytes.
+- [x] APK contains `libdl_cloudflare_quick_tunnel_v2.so` and `libserverhost_jni.so` under `lib/arm64-v8a/`.
+- [x] Independently inspected extracted native libraries: ELF64/AArch64; JNI bridge exports `nativeStart`, `nativeUrl`, and `nativeStop`.
+- [x] Build source for this artifact is commit `f901058...`, which sets `versionCode = 3` and `versionName = "0.2.1"`. The APK is a debug build (`0.2.1-debug`), not a production release.
+- [ ] Install on physical phone and verify app startup, local HTTP/static file serving, Cloudflare tunnel registration/public HTTPS and graceful stop.
+- [ ] Telegram token/runtime and WebSocket integration acceptance remain open.
