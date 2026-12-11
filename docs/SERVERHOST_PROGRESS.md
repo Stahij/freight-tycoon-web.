@@ -1,7 +1,7 @@
 # ServerHost implementation checklist
 
-Working branch: `serverhost/android-hosting`  
-Protected scope: `main` is not to be modified.
+Working branch: `main`  
+Source branch retained: `serverhost/android-hosting` (reference only; active development continues on main).
 
 ## Product goal
 
@@ -9,7 +9,7 @@ Deliver a complete Android hosting application capable of serving Freight Tycoon
 
 ## Current stage
 
-Stage 2 — Functional Android control panel and service integration: IN PROGRESS.
+Mainline integration completed; AI Supervisor baseline added. Physical-device acceptance and runtime hardening remain in progress.
 
 ## Device feedback — 2026-12-11
 
@@ -24,7 +24,7 @@ Stage 2 — Functional Android control panel and service integration: IN PROGRES
 
 ## Completed in source
 
-- [x] Dedicated branch `serverhost/android-hosting`; main untouched.
+- [x] Android ServerHost source merged into `main` while preserving newer Freight Tycoon files.
 - [x] Android Gradle project, Kotlin DSL, Version Catalog, Compose Material 3 and CI build workflow.
 - [x] Ktor module connected to Android app.
 - [x] Compose dashboard and navigation: Overview, Files, Logs, Settings.
@@ -241,3 +241,19 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - [ ] Open local `http://127.0.0.1:8080` and verify Freight Tycoon game UI, not ServerHost placeholder.
 - [ ] Open active Cloudflare HTTPS URL and verify game UI.
 - [ ] Then test from a second device/network.
+
+
+## Mainline integration — 2026-12-11
+
+- [x] Merged the Android ServerHost platform into main without replacing newer Freight Tycoon game/backend files.
+- [x] Preserved the newer mainline ServerHostService implementation where it differed from the source branch.
+- [x] Added a local AI Supervisor owned by the foreground hosting service.
+- [x] Added 15-second telemetry checks for RAM, app memory, storage, process CPU and server state.
+- [x] Added transition-based alerts to avoid repeating the same warning every sample.
+- [x] Added dashboard status for AI Supervisor.
+- [x] Added pure Kotlin health-analyzer tests.
+- [ ] Verify Android CI after the mainline integration and AI Supervisor changes.
+- [ ] Install the resulting APK and verify monitoring while the screen is off.
+- [ ] Decide and implement the model provider, secure credential storage and incident-analysis adapter.
+
+The local supervisor is deterministic and remains active without a network or model provider. Generative AI is an optional incident-analysis layer and must not control safety-critical behavior directly.

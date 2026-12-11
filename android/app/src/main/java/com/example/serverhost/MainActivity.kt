@@ -136,6 +136,7 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val hostStatus by ServerHostRuntime.hostStatus.collectAsState()
     val tunnelState by ServerHostRuntime.tunnelState.collectAsState()
+    val aiStatus by ServerHostRuntime.aiStatus.collectAsState()
     val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
     var port by remember { mutableStateOf(preferences.getInt(ServerHostServiceContract.KEY_PORT, ServerHostServiceContract.DEFAULT_PORT).toString()) }
     val publicUrl = (tunnelState as? TunnelState.Connected)?.publicUrl
@@ -226,6 +227,19 @@ private fun DashboardScreen(modifier: Modifier = Modifier) {
         item {
             Text("Папка сайта: files/www", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Проверка сервера: http://127.0.0.1:${ServerHostRuntime.localPort}/health", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("AI SUPERVISOR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(aiStatus, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Локальная проверка RAM, памяти приложения, хранилища и нагрузки CPU каждые 15 секунд. Анализ работает без интернета.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
         }
         item {
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {

@@ -14,6 +14,7 @@ import android.os.IBinder
 import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
+import com.example.serverhost.ai.HostAiSupervisor
 import com.example.serverhost.tunnel.CloudflareTunnelManager
 import com.example.serverhost.tunnel.TunnelState
 import com.serverhost.core.KtorServerCore
@@ -90,6 +91,7 @@ class ServerHostService : Service() {
     private var server: KtorServerCore? = null
     private var bot: TelegramBotClient? = null
     private var tunnel: CloudflareTunnelManager? = null
+    private var aiSupervisor: HostAiSupervisor? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
     private var currentPort: Int = DEFAULT_PORT
@@ -205,6 +207,7 @@ class ServerHostService : Service() {
             server = core
             ServerHostRuntime.setHostStatus(HostStatus.RUNNING, currentPort)
             candidateBot?.startLongPolling(serviceScope)
+            aiSupervisor?.start(serviceScope)
 
             updateNotification("Server running on port $currentPort")
 
@@ -245,6 +248,7 @@ class ServerHostService : Service() {
 
     private suspend fun shutdownServer() {
         try {
+            aiSupervisor?.stop()
             tunnel?.stop()
             bot?.close()
             bot = null
@@ -386,6 +390,7 @@ class ServerHostService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        runCatching { aiSupervisor?.stop() }
         runCatching { tunnel?.stopImmediately() }
         runCatching { bot?.close() }
         bot = null

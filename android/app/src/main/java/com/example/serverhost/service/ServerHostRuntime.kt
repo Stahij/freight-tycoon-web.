@@ -17,6 +17,13 @@ object ServerHostRuntime {
     private val mutableLogs = MutableStateFlow<List<ServerLogEntry>>(emptyList())
     val logs = mutableLogs.asStateFlow()
 
+    private val mutableAiStatus = MutableStateFlow("Ожидание запуска хоста")
+    val aiStatus = mutableAiStatus.asStateFlow()
+
+    fun setAiStatus(status: String) {
+        mutableAiStatus.value = status
+    }
+
     @Volatile var localPort: Int = ServerHostServiceContract.DEFAULT_PORT
         private set
 
