@@ -105,7 +105,7 @@ private fun ServerHostApp() {
             Surface(color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
                     Text("ServerHost", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Локальный игровой хост · версия 0.2.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Локальный игровой хост · версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         },
@@ -343,16 +343,30 @@ private fun FilesComingSoon(modifier: Modifier = Modifier) {
         Text("Файлы сайта", style = MaterialTheme.typography.headlineSmall)
         Text(if (currentPath.isBlank()) "/files/www" else "/files/www/$currentPath",
             color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
-                onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
-                enabled = currentPath.isNotBlank()
-            ) { Text("Назад") }
-            OutlinedButton(onClick = { filePicker.launch(arrayOf("*/*")) }) { Text("Файлы") }
-            OutlinedButton(
-                onClick = { zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*")) }
-            ) { Text("Импорт ZIP") }
-            OutlinedButton(onClick = { refresh() }) { Text("Обновить") }
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = { currentPath = currentPath.substringBeforeLast('/', "") },
+                    enabled = currentPath.isNotBlank(),
+                    modifier = Modifier.weight(1f)
+                ) { Text("Назад", maxLines = 1) }
+                OutlinedButton(
+                    onClick = { filePicker.launch(arrayOf("*/*")) },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Файлы", maxLines = 1) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                OutlinedButton(
+                    onClick = {
+                        zipPicker.launch(arrayOf("application/zip", "application/x-zip-compressed", "*/*"))
+                    },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Импорт ZIP", maxLines = 1) }
+                OutlinedButton(
+                    onClick = { refresh() },
+                    modifier = Modifier.weight(1f)
+                ) { Text("Обновить", maxLines = 1) }
+            }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
