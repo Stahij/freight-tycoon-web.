@@ -93,7 +93,7 @@ A source file existing or an APK compiling does not mean a feature is complete. 
 
 ## Next concrete step
 
-Create an isolated Android ARM64 JNI proof-of-concept for the dual-licensed Rust Quick Tunnel crate, with ServerHost-specific JNI names and verifier initialization; compile it in CI before replacing `CloudflareTunnelManager`. Then add automated tests for WebSocket limits and ZIP import safety. Do not deliver another APK until CI is green and the tunnel path has a real device validation plan.
+Run the Android build and server-core tests for the current `main` commit, resolve any compile failures, then install the fresh APK and complete the physical-device acceptance checks listed below. The Rust Quick Tunnel/JNI build is already verified at APK packaging level; public HTTPS connectivity still requires a phone test.
 
 
 ## Latest implementation update — 2026-12-11 (native tunnel build spike)
@@ -254,6 +254,7 @@ Wait for Android CI on commit `4f3d0c97513ca1ca45f32e065cc4764c7abd321c`. If gre
 - [x] Added pure Kotlin health-analyzer tests.
 - [ ] Verify Android CI after the mainline integration and AI Supervisor changes.
 - [ ] Install the resulting APK and verify monitoring while the screen is off.
-- [ ] Decide and implement the model provider, secure credential storage and incident-analysis adapter.
+- [x] Define a provider-neutral, privacy-minimized AI incident-analysis contract.
+- [ ] Select a local or remote model provider and implement secure credential storage plus the provider adapter.
 
 The local supervisor is deterministic and remains active without a network or model provider. Generative AI is an optional incident-analysis layer and must not control safety-critical behavior directly.
