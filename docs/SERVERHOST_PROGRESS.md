@@ -168,3 +168,11 @@ The previous successful APK proves only that the Rust library can be built and p
 - [ ] Continue WebSocket and ZIP safety automated tests, then service lifecycle and Telegram runtime validation.
 
 The JNI symbol issue is resolved at build and APK-linkage level. This does not yet prove that the Quick Tunnel can connect from the physical Android device; keep tunnel runtime acceptance open.
+
+
+## ServerHost 0.2.1 version bump — 2026-12-11
+
+- [x] Corrected the app version after identifying that the JNI-fixed APK had still been built as 0.2.0.
+- [x] Set Android `versionCode = 3` and `versionName = "0.2.1"` on `serverhost/android-hosting` (commit `f901058cf94998545ba0fdec05b7b6b16263f92f`).
+- [ ] Re-run Android CI and inspect the produced APK metadata to confirm version 0.2.1 / versionCode 3.
+- [ ] Verify the new 0.2.1 APK on the physical phone: local HTTP and Cloudflare Quick Tunnel public HTTPS.
