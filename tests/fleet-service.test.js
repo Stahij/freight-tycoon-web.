@@ -22,6 +22,7 @@ const driver = { id: 'driver-1', status: 'available' };
 
 test('dispatch reserves resources, sets ETA and charges fuel', async () => {
   const pool = makePool(sql => {
+    if (sql.startsWith('SELECT id FROM companies')) return { rows: [{ id: 'company-1' }], rowCount: 1 };
     if (sql.includes('SELECT c.*,r.distance_km')) return { rows: [contract], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM vehicles')) return { rows: [vehicle], rowCount: 1 };
     if (sql.startsWith('SELECT * FROM employees')) return { rows: [driver], rowCount: 1 };
@@ -32,7 +33,11 @@ test('dispatch reserves resources, sets ETA and charges fuel', async () => {
   const result = await createFleetService({ pool }).dispatch('company-1', 'contract-1', 'truck-1', 'driver-1');
 
   assert.equal(result.id, 'trip-1');
+  const companyLock = pool.calls.find(c => c.sql.startsWith('SELECT id FROM companies'));
+  assert.ok(companyLock.sql.endsWith('FOR UPDATE'));
+  assert.deepEqual(companyLock.params, ['company-1']);
   const claim = pool.calls.find(c => c.sql.includes('SELECT c.*,r.distance_km'));
+  assert.ok(claim.sql.includes("c.deadline_at>now() AND r.active=true"));
   assert.ok(claim.sql.includes("WHERE c.id=$1 AND c.status='available' FOR UPDATE OF c"));
   const vehicleLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM vehicles'));
   const driverLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM employees'));
