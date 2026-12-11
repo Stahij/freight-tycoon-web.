@@ -95,175 +95,63 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun ServerHostTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = darkColorScheme(), content = content)
+    val colors = darkColorScheme(
+        primary = Color(0xFF53E0C1),
+        onPrimary = Color(0xFF07131A),
+        secondary = Color(0xFF63A9FF),
+        background = Color(0xFF080D16),
+        surface = Color(0xFF111B2A),
+        surfaceVariant = Color(0xFF172438),
+        onBackground = Color(0xFFEAF2FC),
+        onSurface = Color(0xFFEAF2FC),
+        onSurfaceVariant = Color(0xFF91A3B9)
+    )
+    MaterialTheme(colorScheme = colors, content = content)
 }
 
 private enum class HostTab(val title: String) {
-    DASHBOARD("Обзор"), FILES("Файлы"), LOGS("Журнал"), SETTINGS("Настройки")
+    DASHBOARD("Хост"), FILES("Файлы"), AI("AI Lab"), LOGS("События"), SETTINGS("Настройки")
 }
 
 @Composable
 private fun ServerHostApp() {
     var selectedTab by remember { mutableStateOf(HostTab.DASHBOARD) }
     Scaffold(
-        topBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    Text("ServerHost", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text("Локальный игровой хост · версия ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        },
+        containerColor = Color(0xFF080D16),
         bottomBar = {
-            NavigationBar {
+            NavigationBar(containerColor = Color(0xFF0D1623), contentColor = Color(0xFFEAF2FC)) {
                 HostTab.entries.forEach { tab ->
                     NavigationBarItem(
                         selected = selectedTab == tab,
                         onClick = { selectedTab = tab },
-                        icon = { Text(when(tab) { HostTab.DASHBOARD -> "⌂"; HostTab.FILES -> "▤"; HostTab.LOGS -> "≡"; HostTab.SETTINGS -> "⚙" }) },
-                        label = { Text(tab.title) }
+                        icon = {
+                            Text(when(tab) {
+                                HostTab.DASHBOARD -> "⌂"
+                                HostTab.FILES -> "▤"
+                                HostTab.AI -> "✦"
+                                HostTab.LOGS -> "≋"
+                                HostTab.SETTINGS -> "⚙"
+                            }, fontSize = 19.sp)
+                        },
+                        label = { Text(tab.title, fontSize = 10.sp) },
+                        colors = NavigationBarItemDefaults.colors(
+                            selectedIconColor = Color(0xFF53E0C1),
+                            selectedTextColor = Color(0xFF53E0C1),
+                            indicatorColor = Color(0xFF1C3B43),
+                            unselectedIconColor = Color(0xFF91A3B9),
+                            unselectedTextColor = Color(0xFF91A3B9)
+                        )
                     )
                 }
             }
         }
     ) { padding ->
         when (selectedTab) {
-            HostTab.DASHBOARD -> DashboardScreen(Modifier.padding(padding))
+            HostTab.DASHBOARD -> ServerHostDashboardScreen(Modifier.padding(padding))
             HostTab.FILES -> FilesComingSoon(Modifier.padding(padding))
+            HostTab.AI -> ServerHostChatScreen(Modifier.padding(padding))
             HostTab.LOGS -> LogsScreen(Modifier.padding(padding))
             HostTab.SETTINGS -> SettingsScreen(Modifier.padding(padding))
-        }
-    }
-}
-
-@Composable
-private fun DashboardScreen(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val hostStatus by ServerHostRuntime.hostStatus.collectAsState()
-    val tunnelState by ServerHostRuntime.tunnelState.collectAsState()
-    val aiStatus by ServerHostRuntime.aiStatus.collectAsState()
-    val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
-    var port by remember { mutableStateOf(preferences.getInt(ServerHostServiceContract.KEY_PORT, ServerHostServiceContract.DEFAULT_PORT).toString()) }
-    val publicUrl = (tunnelState as? TunnelState.Connected)?.publicUrl
-    var telemetry by remember { mutableStateOf<DeviceTelemetrySnapshot?>(null) }
-    LaunchedEffect(Unit) {
-        val collector = DeviceTelemetry(context)
-        while (true) {
-            telemetry = withContext(Dispatchers.IO) { collector.snapshot() }
-            delay(5_000)
-        }
-    }
-    LazyColumn(modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("СОСТОЯНИЕ ХОСТА", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        when(hostStatus) {
-                            HostStatus.STOPPED -> "Остановлен"
-                            HostStatus.STARTING -> "Запускается…"
-                            HostStatus.RUNNING -> "Работает"
-                            HostStatus.ERROR -> "Ошибка запуска"
-                        },
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text("HTTP · порт ${ServerHostRuntime.localPort}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-        item {
-            OutlinedTextField(
-                value = port, onValueChange = { port = it.filter(Char::isDigit).take(5) },
-                label = { Text("Порт сервера") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = {
-                        val value = port.toIntOrNull()?.takeIf { it in 1..65535 } ?: return@Button
-                        preferences.edit().putInt(ServerHostServiceContract.KEY_PORT, value).apply()
-                        ServerHostService.start(context, value)
-                    },
-                    enabled = hostStatus == HostStatus.STOPPED || hostStatus == HostStatus.ERROR,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Запустить") }
-                OutlinedButton(
-                    onClick = { ServerHostService.stop(context) },
-                    enabled = hostStatus != HostStatus.STOPPED,
-                    modifier = Modifier.weight(1f)
-                ) { Text("Остановить") }
-            }
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("CLOUDFLARE TUNNEL", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        when(tunnelState) {
-                            TunnelState.Stopped -> "Не подключён"
-                            TunnelState.Downloading -> "Загрузка cloudflared…"
-                            TunnelState.Starting -> "Подключение…"
-                            is TunnelState.Connected -> "Публичный адрес активен"
-                            is TunnelState.Failed -> "Ошибка подключения"
-                        },
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    if (publicUrl != null) {
-                        Text(publicUrl, color = MaterialTheme.colorScheme.primary)
-                        OutlinedButton(onClick = {
-                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            clipboard.setPrimaryClip(ClipData.newPlainText("ServerHost URL", publicUrl))
-                        }) { Text("Скопировать адрес") }
-                    }
-                    if (tunnelState is TunnelState.Failed) {
-                        Text((tunnelState as TunnelState.Failed).reason, color = MaterialTheme.colorScheme.error)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Button(onClick = { ServerHostService.startTunnel(context) }, enabled = hostStatus == HostStatus.RUNNING && tunnelState == TunnelState.Stopped) { Text("Открыть доступ") }
-                        OutlinedButton(onClick = { ServerHostService.stopTunnel(context) }, enabled = tunnelState !is TunnelState.Stopped) { Text("Отключить") }
-                    }
-                }
-            }
-        }
-        item {
-            Text("Папка сайта: files/www", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Проверка сервера: http://127.0.0.1:${ServerHostRuntime.localPort}/health", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("AI SUPERVISOR", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(aiStatus, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Локальная проверка RAM, памяти приложения, хранилища и нагрузки CPU каждые 15 секунд. Анализ работает без интернета.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
-        item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("УСТРОЙСТВО", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val snapshot = telemetry
-                    if (snapshot == null) {
-                        Text("Сбор показателей…")
-                    } else {
-                        Text(snapshot.deviceModel, fontWeight = FontWeight.SemiBold)
-                        Text("Android ${snapshot.androidVersion} · API ${snapshot.sdkInt}")
-                        Text("Память приложения: ${snapshot.appMemoryUsedMb} / ${snapshot.appMemoryMaximumMb} МБ")
-                        Text("Свободная RAM: ${snapshot.systemMemoryAvailableMb} / ${snapshot.systemMemoryTotalMb} МБ")
-                        Text("Хранилище: ${snapshot.internalStorageFreeMb} / ${snapshot.internalStorageTotalMb} МБ свободно / всего")
-                        Text(if (snapshot.systemMemoryLow) "Система сообщает о низкой памяти" else "Системная память в норме",
-                            color = if (snapshot.systemMemoryLow) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-                    }
-                }
-            }
         }
     }
 }
