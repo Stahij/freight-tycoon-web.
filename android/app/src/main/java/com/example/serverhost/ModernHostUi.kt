@@ -281,25 +281,37 @@ fun ServerHostChatScreen(modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val installed = remember { mutableStateOf(LocalModelRepository.isInstalled(context)) }
+    val host by ServerHostRuntime.hostStatus.collectAsState()
+    val tunnel by ServerHostRuntime.tunnelState.collectAsState()
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var answer by remember { mutableStateOf("Я локальный помощник ServerHost. Могу объяснить показатели хоста и помочь разобраться с ошибками. Модель работает на устройстве и не выполняет команды.") }
     var error by remember { mutableStateOf("") }
     var downloadProgress by remember { mutableFloatStateOf(0f) }
 
-    Column(modifier.fillMaxSize().background(Ink).padding(18.dp)) {
-        Text("AI LAB", color = Mint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-        Text("Локальный ассистент", color = MainText, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Qwen3 0.6B · llama.cpp · on-device", color = Muted, fontSize = 12.sp)
+    Column(modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0B1422), Ink, Color(0xFF070B13)))).padding(horizontal = 18.dp, vertical = 16.dp)) {
+        Text("SERVERHOST INTELLIGENCE", color = Mint, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.1.sp)
+        Text("AI Control", color = MainText, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+        Text("Локальный интеллект · приватная обработка", color = Muted, fontSize = 12.sp)
         Spacer(Modifier.height(16.dp))
-        SurfaceCard {
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF142C43), Color(0xFF102B31), Color(0xFF172438))))
+                .border(1.dp, Color(0xFF2B5360), RoundedCornerShape(24.dp)).padding(17.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF203B59)), contentAlignment = Alignment.Center) { Text("✦", color = Blue, fontSize = 20.sp) }
-                Spacer(Modifier.width(10.dp))
+                Box(Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(Color(0xFF244B68)), contentAlignment = Alignment.Center) { Text("✦", color = Blue, fontSize = 24.sp) }
+                Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Локальная модель", color = MainText, fontWeight = FontWeight.SemiBold)
-                    Text(if (installed.value) "Установлена · приватный режим" else "Не установлена · требуется загрузка ~484 МБ", color = if (installed.value) Mint else Amber, fontSize = 11.sp)
+                    Text("Qwen3 0.6B", color = MainText, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                    Text(if (installed.value) "ON-DEVICE · ГОТОВА" else "МОДЕЛЬ НЕ УСТАНОВЛЕНА", color = if (installed.value) Mint else Amber, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
+                Box(Modifier.size(9.dp).clip(CircleShape).background(if (installed.value) Mint else Amber))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                StatusPill("ХОСТ", hostLabel(host), if (host == HostStatus.RUNNING) Mint else Amber)
+                StatusPill("ТУННЕЛЬ", tunnelLabel(tunnel), if (tunnel is TunnelState.Connected) Mint else Muted)
             }
             if (!installed.value) {
                 if (busy) LinearProgressIndicator(progress = { downloadProgress }, modifier = Modifier.fillMaxWidth(), color = Mint)
@@ -325,11 +337,21 @@ fun ServerHostChatScreen(modifier: Modifier = Modifier) {
             }
         }
         Spacer(Modifier.height(14.dp))
-        SurfaceCard(Modifier.weight(1f, fill = true)) {
-            Text("ДИАЛОГ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.4.sp)
-            Spacer(Modifier.height(10.dp))
-            Text(answer, color = MainText, fontSize = 14.sp)
-            if (error.isNotBlank()) Text(error, color = if (error.startsWith("Ошибка")) Red else Mint, fontSize = 11.sp)
+        Column(
+            Modifier.weight(1f, fill = true).fillMaxWidth().clip(RoundedCornerShape(23.dp))
+                .background(Panel).border(1.dp, Line, RoundedCornerShape(23.dp)).padding(17.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("ДИАЛОГ", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp, modifier = Modifier.weight(1f))
+                Text("LOCAL SESSION", color = Mint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PanelRaised).padding(15.dp)) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    item { Text(answer, color = MainText, fontSize = 14.sp, lineHeight = 21.sp) }
+                    if (error.isNotBlank()) item { Text(error, color = if (error.startsWith("Ошибка")) Red else Mint, fontSize = 11.sp) }
+                }
+            }
         }
         Spacer(Modifier.height(12.dp))
         BasicTextField(
@@ -352,8 +374,13 @@ fun ServerHostChatScreen(modifier: Modifier = Modifier) {
                     input = ""
                     error = "Локальная модель формирует ответ…"
                     scope.launch {
-                        try { answer = LocalIncidentAnalyzer.chat(context, prompt); error = "" }
-                        catch (e: Exception) { error = "Ошибка локального ИИ: ${e.message}" }
+                        try {
+                            val telemetry = withContext(Dispatchers.IO) { DeviceTelemetry(context).snapshot() }
+                            answer = LocalIncidentAnalyzer.chat(
+                                context, prompt, telemetry, hostLabel(host), tunnelLabel(tunnel)
+                            )
+                            error = ""
+                        } catch (e: Exception) { error = "Ошибка локального ИИ: ${e.message}" }
                         finally { busy = false }
                     }
                 }
@@ -363,7 +390,19 @@ fun ServerHostChatScreen(modifier: Modifier = Modifier) {
             colors = ButtonDefaults.buttonColors(containerColor = Mint, contentColor = Ink),
             shape = RoundedCornerShape(14.dp)
         ) { Text(if (busy) "Обработка…" else "Отправить запрос  →", fontWeight = FontWeight.Bold) }
-        Text("Запрос обрабатывается локально. Ассистент не имеет доступа к управлению сервером.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 8.dp))
+        Text("Данные устройства передаются только локальной модели. Управлять сервером или выполнять команды ассистент не может.", color = Muted, fontSize = 10.sp, lineHeight = 14.sp, modifier = Modifier.padding(top = 8.dp))
+    }
+}
+
+@Composable
+private fun StatusPill(label: String, value: String, tint: Color) {
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x33000000)).padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Box(Modifier.size(6.dp).clip(CircleShape).background(tint))
+        Text("$label · $value", color = MainText, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
