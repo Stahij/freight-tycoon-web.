@@ -1,43 +1,37 @@
 # ServerHost AI Supervisor
 
-## Product decision
+## Architecture
 
-ServerHost uses a hybrid supervisor. Deterministic local monitoring is always active while the hosting foreground service is running. A generative model is an optional analysis layer; it is not the source of truth for safety and does not need to run on every telemetry sample.
+ServerHost uses a local-first, hybrid supervisor. Deterministic rules remain the safety and availability baseline. A real on-device language model is the primary generative diagnostician; an optional cloud endpoint is used only when the local model is absent or inference fails.
 
-## Current implementation
+### Runtime flow
 
-- Samples app/process memory, system RAM, internal storage and process CPU time every 15 seconds.
-- Checks low-memory, low-storage, high app-memory, sustained high CPU and stopped-server conditions.
-- Emits only state transitions to the ServerHost log bus, avoiding repeated alert spam.
-- Publishes a compact status string for the dashboard.
-- Continues operating without network access or a configured AI model.
-- Does not collect file contents, user content, network payloads, location or installed-app inventory.
-- Does not execute shell commands or modify project files.
-- Cloud analysis is disabled until the operator configures an HTTPS chat-completions endpoint, model name and API key.
-- Provider credentials are encrypted with an AES-GCM key held by Android Keystore.
-- Cloud requests contain only the finding, numeric resource measurements and service/tunnel booleans; raw logs and all credentials are excluded.
+1. Device telemetry and deterministic health rules run every 15 seconds while the foreground host service is active.
+2. Only new state-transition findings start generative analysis; routine samples do not invoke the model.
+3. The local Qwen3-0.6B Q4_K_M model is loaded on demand through a pinned llama.cpp ARM64 JNI engine.
+4. Inference uses CPU only, a 2,048-token context, up to four threads and a maximum of 220 generated tokens.
+5. The model receives a minimized incident summary and numeric host telemetry. It does not receive game files, Telegram credentials, API keys, request bodies or raw log history.
+6. The model can explain, estimate confidence and suggest a safe next check. It cannot call tools, execute commands, edit files or change host configuration.
+7. The model is unloaded after each incident analysis to return memory to the Android host.
+8. If local inference is unavailable or fails, the operator-configured cloud endpoint may be used as an explicit fallback. Cloud analysis remains disabled by default.
 
-## Model integration contract
+## Local model
 
-The next model adapter should implement an incident-analysis interface and receive only a minimized incident bundle: finding codes and severity, a short window of numeric resource samples, relevant redacted ServerHost log lines, and service/tunnel state.
+- Model: Qwen3 0.6B GGUF, Q4_K_M quantization (approximately 484 MB).
+- Model weights are downloaded by the operator from Hugging Face into app-private filesDir/models; they are not embedded in the APK.
+- The download uses HTTPS, a temporary .part file, a size ceiling and GGUF magic validation before promotion.
+- Runtime: llama.cpp pinned to commit d3178706c44cca43ac5f4c37b60715f9aa254938, built for Android arm64-v8a with the NDK.
+- CPU-only first pass: no GPU/DSP offload; runtime performance and thermal behavior must be measured on the physical phone.
+- Model inference is on-demand, not every telemetry cycle.
 
-The adapter must never receive bot tokens, webhook secrets, API keys, cookies, uploaded project files or player/customer payloads.
+## Safety and privacy
 
-Execution policy:
-1. Local rules sample continuously.
-2. The model is called only for a new critical incident, a repeated unresolved incident, or an operator request.
-3. The model returns a diagnosis, confidence, evidence references and a suggested action.
-4. A separate policy engine validates the suggestion.
-5. Automatic actions are limited to explicitly enabled reversible operations such as restarting a ServerHost-managed process. File deletion, configuration changes, package installation, database migrations and arbitrary command execution require operator confirmation.
+- Deterministic local rules remain authoritative for threshold detection.
+- Model output is diagnostic text only; no generated action is executed.
+- Local model input contains finding code/severity/summary and numeric RAM, storage, CPU, server and tunnel state.
+- Cloud analysis is a fallback, opt-in and protected by Android Keystore credentials. It receives a minimized incident report only.
+- If model loading, generation or the native library fails, ServerHost continues deterministic monitoring.
 
-## Model options
+## Release and validation boundary
 
-- Local model: best privacy and offline behavior, but memory footprint, thermal load and Android background limits must be measured before enabling it. Do not run inference every 15 seconds.
-- Remote OpenAI-compatible endpoint: implemented as an optional chat-completions adapter. It requires network access, a user-configured HTTPS endpoint/model and a credential stored through Android Keystore. It is called only on a new incident, with a 25-second timeout.
-- Hybrid (current implementation): deterministic local rules always; cloud model only for new incidents when explicitly enabled. A true on-device generative model is a separate future addition and is not falsely represented as already installed.
-
-No provider or API key is enabled by default. Cloud analysis is opt-in in Settings. The model can only return a diagnosis and suggested action; the app does not execute model-generated actions.
-
-## Android lifecycle
-
-The supervisor is owned by ServerHostService and runs only while the user-started hosting service is active. It is cancelled on clean shutdown and service destruction. Android may still terminate background processes under system pressure; the foreground-service notification and recovery policy remain necessary.
+The Android workflow builds debug and release variants and verifies that the ARM64 APKs contain the Quick Tunnel JNI bridge, llama.cpp JNI engine and C++ runtime. The release APK is unsigned until a stable release signing key is configured. CI success proves packaging/compilation, not real inference speed, quality, memory pressure or thermal stability. Those require installation and a physical-device test.

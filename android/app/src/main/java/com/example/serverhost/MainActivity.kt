@@ -54,6 +54,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -62,6 +63,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.example.serverhost.ai.LocalIncidentAnalyzer
+import com.example.serverhost.ai.LocalModelRepository
 import com.example.serverhost.telemetry.DeviceTelemetry
 import com.example.serverhost.telemetry.DeviceTelemetrySnapshot
 import kotlinx.coroutines.delay
@@ -495,6 +498,10 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
     val preferences = remember { context.getSharedPreferences(ServerHostServiceContract.PREFERENCE_FILE, Context.MODE_PRIVATE) }
     val aiPreferences = remember { context.getSharedPreferences("serverhost_ai_settings", Context.MODE_PRIVATE) }
     val credentialVault = remember(context) { com.example.serverhost.ai.AiCredentialVault(context) }
+    val settingsScope = rememberCoroutineScope()
+    var localModelInstalled by remember { mutableStateOf(LocalModelRepository.isInstalled(context)) }
+    var localModelBusy by remember { mutableStateOf(false) }
+    var localModelProgress by remember { mutableStateOf(0f) }
     var token by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_BOT_TOKEN, "") ?: "") }
     var secret by remember { mutableStateOf(preferences.getString(ServerHostServiceContract.KEY_TELEGRAM_WEBHOOK_SECRET, "") ?: "") }
     var autoTunnel by remember { mutableStateOf(preferences.getBoolean(ServerHostServiceContract.KEY_AUTO_START_TUNNEL, false)) }
@@ -528,9 +535,85 @@ private fun SettingsScreen(modifier: Modifier = Modifier) {
         }
 
         Divider()
-        Text("ГИБРИДНЫЙ ИИ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text("ЛОКАЛЬНЫЙ ИИ · ОСНОВНОЙ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
-            "Локальные проверки работают постоянно. Облачная модель вызывается только при появлении новой проблемы. Ключ хранится в Android Keystore.",
+            "Qwen3 0.6B Q4_K_M работает прямо на телефоне через llama.cpp. Модель скачивается отдельно (около 484 МБ), не включается в APK и не отправляет диагностику в сеть. После каждого анализа модель выгружается из памяти.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            if (localModelInstalled) "Модель установлена · ${LocalModelRepository.modelFile(context).length() / (1024 * 1024)} МБ"
+            else "Модель не установлена",
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (localModelInstalled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (localModelBusy && !localModelInstalled) Text("Загрузка модели: ${(localModelProgress * 100).toInt()}%")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+                enabled = !localModelBusy && !localModelInstalled,
+                modifier = Modifier.weight(1f),
+                onClick = {
+                    settingsScope.launch {
+                        localModelBusy = true
+                        localModelProgress = 0f
+                        aiMessage = "Загружаю локальную модель…"
+                        try {
+                            LocalModelRepository.download(context) { downloaded, total ->
+                                withContext(Dispatchers.Main) {
+                                    localModelProgress = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                                }
+                            }
+                            localModelInstalled = true
+                            aiMessage = "Локальная модель установлена. Можно проверить её работу."
+                        } catch (error: Exception) {
+                            aiMessage = "Не удалось скачать модель: ${error.message}"
+                        } finally {
+                            localModelBusy = false
+                        }
+                    }
+                }
+            ) { Text(if (localModelBusy) "Загрузка…" else "Скачать модель · ~484 МБ") }
+            OutlinedButton(
+                enabled = localModelInstalled && !localModelBusy,
+                onClick = {
+                    settingsScope.launch {
+                        localModelBusy = true
+                        try {
+                            LocalModelRepository.delete(context)
+                            localModelInstalled = false
+                            aiMessage = "Локальная модель удалена."
+                        } catch (error: Exception) {
+                            aiMessage = "Ошибка удаления: ${error.message}"
+                        } finally {
+                            localModelBusy = false
+                        }
+                    }
+                }
+            ) { Text("Удалить") }
+        }
+        OutlinedButton(
+            enabled = localModelInstalled && !localModelBusy,
+            modifier = Modifier.fillMaxWidth(),
+            onClick = {
+                settingsScope.launch {
+                    localModelBusy = true
+                    aiMessage = "Проверяю локальную модель…"
+                    try {
+                        val answer = LocalIncidentAnalyzer.selfTest(context)
+                        aiMessage = "Локальный ИИ ответил: ${answer.take(500)}"
+                    } catch (error: Exception) {
+                        aiMessage = "Тест локального ИИ не пройден: ${error.message}"
+                    } finally {
+                        localModelBusy = false
+                    }
+                }
+            }
+        ) { Text("Проверить локальный ИИ") }
+
+        Divider()
+        Text("ОБЛАЧНЫЙ ИИ · РЕЗЕРВНЫЙ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            "Локальные правила и установленная языковая модель работают без облака. Облачный анализ — только резерв при отсутствии или ошибке локальной модели. Ключ хранится в Android Keystore.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

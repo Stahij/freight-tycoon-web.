@@ -88,9 +88,9 @@ class HostAiSupervisor(
                         val incidentSummary = newFindings.joinToString(" | ") {
                             "${it.code}: ${it.message}"
                         }.take(1_000)
-                        // Keep the 15-second local sampling loop independent from network latency.
+                        // Local LLM is primary; cloud is only an explicitly configured fallback.
                         scope.launch(Dispatchers.IO) {
-                            analyzeIncidentIfConfigured(
+                            val localHandled = analyzeLocally(
                                 finding = primaryFinding,
                                 incidentSummary = incidentSummary,
                                 snapshot = snapshot,
@@ -98,6 +98,16 @@ class HostAiSupervisor(
                                 serverRunning = isRunning,
                                 tunnelConnected = isTunnelConnected
                             )
+                            if (!localHandled) {
+                                analyzeIncidentIfConfigured(
+                                    finding = primaryFinding,
+                                    incidentSummary = incidentSummary,
+                                    snapshot = snapshot,
+                                    cpuPercent = effectiveCpu,
+                                    serverRunning = isRunning,
+                                    tunnelConnected = isTunnelConnected
+                                )
+                            }
                         }
                     }
                     (activeFindings - currentCodes).forEach { code ->
@@ -119,6 +129,44 @@ class HostAiSupervisor(
                 logs.error("ai-supervisor", "Ошибка мониторинга: ${exception.message ?: exception::class.simpleName}")
                 publishStatus("Ошибка мониторинга")
             }
+        }
+    }
+
+    private suspend fun analyzeLocally(
+        finding: com.serverhost.core.monitoring.HostFinding,
+        incidentSummary: String,
+        snapshot: com.example.serverhost.telemetry.DeviceTelemetrySnapshot,
+        cpuPercent: Double,
+        serverRunning: Boolean,
+        tunnelConnected: Boolean
+    ): Boolean {
+        if (!LocalModelRepository.isInstalled(appContext)) return false
+        return try {
+            publishStatus("Локальный ИИ загружает модель")
+            val metrics = HostMetrics(
+                capturedAtEpochMs = snapshot.capturedAtEpochMs,
+                availableMemoryMb = snapshot.systemMemoryAvailableMb,
+                totalMemoryMb = snapshot.systemMemoryTotalMb,
+                appMemoryUsedMb = snapshot.appMemoryUsedMb,
+                appMemoryMaximumMb = snapshot.appMemoryMaximumMb,
+                freeStorageMb = snapshot.internalStorageFreeMb,
+                totalStorageMb = snapshot.internalStorageTotalMb,
+                processCpuPercent = cpuPercent,
+                serverRunning = serverRunning,
+                tunnelConnected = tunnelConnected
+            )
+            val diagnosis = withTimeoutOrNull(120_000L) {
+                LocalIncidentAnalyzer.analyze(appContext, finding, incidentSummary, metrics)
+            } ?: throw IllegalStateException("Локальный анализ превысил лимит 120 секунд.")
+            if (diagnosis.isNullOrBlank()) return false
+            logs.info("local-ai", "Локальный диагноз: ${diagnosis.take(2_000)}")
+            publishStatus("Локальный ИИ · анализ завершён")
+            true
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (exception: Exception) {
+            logs.warn("local-ai", "Локальный ИИ недоступен: ${exception.message ?: exception::class.simpleName}")
+            false
         }
     }
 

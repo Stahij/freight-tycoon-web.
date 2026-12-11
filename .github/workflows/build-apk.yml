@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - serverhost/android-hosting
     paths:
       - "android/**"
       - ".github/workflows/build-apk.yml"
@@ -27,7 +26,7 @@ jobs:
   build:
     name: Test Server Core and Build Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 60
 
     steps:
       - name: Checkout
@@ -90,20 +89,60 @@ jobs:
           done
           "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$JNI_LIB" | grep 'Java_com_example_serverhost_tunnel_CloudflareQuickTunnelNative_'
 
-      - name: Assemble debug APK
-        working-directory: android
-        run: gradle --no-daemon :app:assembleDebug
+      - name: Build pinned llama.cpp ARM64 inference engine
+        run: |
+          git clone --filter=blob:none https://github.com/ggml-org/llama.cpp.git /tmp/llama.cpp
+          git -C /tmp/llama.cpp checkout d3178706c44cca43ac5f4c37b60715f9aa254938
+          cmake -S "$GITHUB_WORKSPACE/android/app/src/main/cpp" -B /tmp/serverhost-llama-build \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake" \
+            -DLLAMA_CPP_SOURCE_DIR=/tmp/llama.cpp \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-26 \
+            -DANDROID_STL=c++_shared \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DGGML_NATIVE=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_LLAMAFILE=OFF \
+            -DGGML_BACKEND_DL=OFF \
+            -DLLAMA_OPENSSL=OFF \
+            -DBUILD_SHARED_LIBS=OFF
+          cmake --build /tmp/serverhost-llama-build --target serverhost_llama_jni --parallel 2
+          NATIVE_DIR="$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a"
+          mkdir -p "$NATIVE_DIR"
+          cp "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/sysroot/usr/lib/aarch64-linux-android/libc++_shared.so" "$NATIVE_DIR/"
+          readelf -h "$NATIVE_DIR/libserverhost_llama_jni.so" | grep -E 'Class:|Machine:'
+          "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm" -D "$NATIVE_DIR/libserverhost_llama_jni.so" | grep 'Java_com_example_serverhost_ai_LocalLlmNative_'
+          test -s "$NATIVE_DIR/libc++_shared.so"
 
-      - name: Verify APK output and native JNI library
+
+      - name: Assemble debug and release APKs
+        working-directory: android
+        run: gradle --no-daemon :app:assembleDebug :app:assembleRelease
+
+      - name: Verify APK outputs and native libraries
         working-directory: android
         run: |
           test -s app/build/outputs/apk/debug/app-debug.apk
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -E 'lib/arm64-v8a/lib(dl_cloudflare_quick_tunnel_v2|serverhost_jni).so'
+          test -s app/build/outputs/apk/release/app-release-unsigned.apk
+          for APK in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk; do
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libdl_cloudflare_quick_tunnel_v2.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libserverhost_jni.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libserverhost_llama_jni.so'
+            unzip -l "$APK" | grep -q 'lib/arm64-v8a/libc++_shared.so'
+          done
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: serverhost-debug-apk
           path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload unsigned release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: serverhost-release-unsigned-apk
+          path: android/app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 14

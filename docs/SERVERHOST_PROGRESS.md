@@ -271,3 +271,18 @@ The local supervisor is deterministic and remains active without a network or mo
 - [ ] Run Android CI and fix any compilation/test failures.
 - [ ] Configure a provider endpoint/model/key on the phone and verify one test incident end-to-end.
 - [ ] Decide later whether an on-device generative model is worth its RAM, storage and thermal cost; current local layer is deterministic monitoring, not an installed LLM.
+
+
+## Local-first AI implementation — 2026-12-11
+
+- [x] Added an ARM64 llama.cpp JNI inference engine, pinned to commit d3178706c44cca43ac5f4c37b60715f9aa254938.
+- [x] Added local Qwen3-0.6B Q4_K_M model download into app-private storage, with size bounds, partial-file handling and GGUF magic validation.
+- [x] Added on-demand local incident analysis; model is unloaded after each run to release host RAM.
+- [x] Changed supervisor order: local LLM first; explicitly configured cloud model only as fallback after local absence/failure.
+- [x] Added Settings controls to download, remove and self-test the local model.
+- [x] Bumped Android package version to 0.3.0 / versionCode 4.
+- [x] Extended Android CI to build and package the native inference engine, debug APK and unsigned release APK.
+- [ ] Verify native compilation and both APK artifacts in CI.
+- [ ] Download the model and run self-test on the physical phone.
+- [ ] Measure first-load time, tokens/sec, peak RAM, temperature and stability during repeated incident analysis.
+- [ ] Configure a stable release signing key before distributing an installable release APK.
