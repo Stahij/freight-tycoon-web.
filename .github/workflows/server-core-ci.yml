@@ -3,6 +3,7 @@ name: Kotlin Server Core CI
 on:
   push:
     branches:
+      - main
       - serverhost/android-hosting
     paths:
       - "android/server-core/**"

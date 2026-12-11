@@ -3,6 +3,7 @@ name: ServerHost Android APK
 on:
   push:
     branches:
+      - main
       - serverhost/android-hosting
     paths:
       - "android/**"
