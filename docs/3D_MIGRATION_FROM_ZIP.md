@@ -42,6 +42,94 @@ The archive does **not** contain a 3D renderer, Three.js/Babylon.js dependency, 
 - Keep the current production data model and migrations backward-compatible.
 - Do not merge this branch into `main` until CI and game/hosting regression checks pass.
 
+## Product specification: TMA Multiplayer Edition
+
+This section records the user's product brief as supplied on 2026-12-11. It is a target design specification, not a statement that these systems are already implemented.
+
+### 1. Game loop and time
+
+- **Time management:** continuous real-time simulation with speed controls x1, x2, x5 and pause. Calculate offline progress when the Telegram Mini App is minimized or closed, then reconcile it on return.
+- **Finances:** starting capital; daily recurring expenses for salaries, leasing/loans, and taxes; penalties for late delivery or damaged cargo.
+- **Reputation:** score from 0 to 100%. Increase for on-time deliveries and decrease for missed deadlines. Reputation unlocks Premium and Special Cargo contract classes.
+
+### 2. Core modules from the original game
+
+#### Freight exchange
+
+Generate orders with:
+- Origin and destination.
+- Required body/trailer type: tarpaulin, refrigerated, tanker, oversized.
+- Weight and volume.
+- Deadline/timer.
+- Payment and penalty for non-performance.
+
+#### Fleet
+
+- Buy tractors and trailers separately, or complete trucks as a starter option.
+- Vehicle attributes: speed, fuel consumption, payload capacity, condition/wear percentage.
+
+#### Personnel
+
+- Hire drivers with Speed, Carefulness, and Endurance skills.
+- Track driver fatigue; drivers need rest at parking areas or a crew change.
+
+#### Office progression
+
+| Tier | Office | Fleet limit | Unlocks |
+|---|---|---:|---|
+| 1 | Small room | 3 vehicles | Basic contracts and manual trip assignment |
+| 2 | Medium office | 15 vehicles | Dispatcher for automatic freight search; bank loans |
+| 3 | Business center | Unlimited | Branches in other cities; large tenders |
+
+### 3. Format, world, and time
+
+- **Platform:** Telegram Mini App, strictly landscape orientation.
+- **Visual style:** isometric / 2.5D world with modeled cities, road network, and moving trucks.
+- **World map:** a persistent Eurasian continent map, including Moscow, Samara, Yekaterinburg, Kyiv, Gomel, cities in Kazakhstan, Siberia, and Europe.
+- **Multiplayer:** one persistent shared server for all players.
+- **Trip timing:** calculate delivery duration dynamically in real time from actual route distance between cities.
+
+### 4. Contracts and competition
+
+- **Local freight generation:** each city contains customer businesses with their own cargo pools, such as fuel stations, supermarkets, banks, and industrial depots.
+- **Shared competition:** players present in a city see the same available orders from its businesses. The first player to claim a profitable order gets it.
+- **Social systems:** global Eurasian logistics-company rankings by capital, reputation, and tonnage.
+- **Alliances/holdings:** players can form groups and cooperate on major tenders.
+
+### 5. Headquarters, branches, and infrastructure
+
+- **Headquarters and branches:** players open branches to operate in other cities and access local customer orders. Office tiers progress from a starter location to a large center with dispatchers.
+- **Player-built facilities:** build and upgrade garages, parking lots, owned service stations, and fuel stations at the headquarters and each branch.
+- **B2B services for other players:**
+  - Passing trucks may use another player's service station or fuel station.
+  - Without an agreement, service is charged at the standard tariff and generates income for the owner.
+  - With a service contract between players, service is provided at a discounted cost-based rate as a mutually beneficial route partnership.
+
+### 6. Vehicles, crews, and road events
+
+- **Complete vehicle types:** buy ready-to-operate vehicles suited to cargo/customer types: vans, refrigerated trucks, tankers for fuel stations, armored trucks for banks, flatbeds and heavy-haul trucks for industrial depots.
+- **Two-driver crews:** assign two drivers to one truck for alternating shifts and fewer rest-related delays on long cross-continent routes.
+- **Driver attributes:** Speed, Carefulness, Endurance, plus fatigue.
+- **Road events:** keep the event set moderate: wear-related breakdowns, occasional fines, and weather-related slowdowns.
+- **Mobile repair crews:** when a truck breaks down on the road, dispatch an owned mobile repair crew automatically.
+- **Crew shortage and Telegram alerts:** if several trucks break down and available crews are insufficient, notify the player through the existing Telegram bot when the last truck's expected wait exceeds five minutes. The player can then hire an external tow/recovery service, redirect a crew, or purchase another repair slot.
+
+### 7. Finance model
+
+- Starting capital.
+- Bank loans.
+- Cargo insurance.
+- Daily recurring expenses: driver and repair-crew salaries, office/branch upkeep, and taxes.
+- Penalties for late deliveries and damaged cargo (as described in the game-loop section).
+
+### 8. Product constraints and implementation notes
+
+- The landscape-only Telegram Mini App requirement is part of the target product brief and needs a device/browser compatibility check before implementation.
+- Offline progress must be calculated server-side from persisted timestamps; the client must not be the authority for elapsed time, money, or trip completion.
+- Shared city order pools and first-claim-wins behavior require transactional server-side reservation to prevent two players from claiming the same order.
+- The single shared world requires persistent server state and a clear simulation tick/offline reconciliation strategy.
+- Telegram alerts should extend the existing bot integration; do not create a duplicate bot.
+- The brief does not yet define detailed balancing values, exact route-distance data sources, insurance terms, loan interest/repayment schedules, or alliance governance. These remain design decisions.
 
 ## Current migration checkpoint (2026-12-11)
 
@@ -69,7 +157,8 @@ The archive does **not** contain a 3D renderer, Three.js/Babylon.js dependency, 
 3. Run migrations and smoke tests against the configured staging database without touching ServerHost.
 4. Complete trip state synchronization, contract rewards, vehicle wear, breakdown/rescue/repair, and driver fatigue/salary systems.
 5. Complete 3D map/camera interactions and mobile performance tuning.
-6. Run a hosting/Telegram regression check before proposing a merge to `main`.
+6. Implement the product brief: shared persistent Eurasian world, x1/x2/x5/pause and offline progress, economy/reputation, city-based competitive freight exchange, office tiers/branches/buildable facilities, paired crews, B2B service agreements, repair-crew dispatch and Telegram alerts.
+7. Run a hosting/Telegram regression check before proposing a merge to `main`.
 
 ### Next concrete step
 - Validate the latest branch head and then add service-level tests for dispatch and world progression before attempting any deployment or merge.
