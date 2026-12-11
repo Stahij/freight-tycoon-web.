@@ -12,7 +12,7 @@ object LocalIncidentAnalyzer {
     suspend fun analyze(context: Context, finding: HostFinding, incidentSummary: String, metrics: HostMetrics): String? {
         if (!LocalModelRepository.isInstalled(context)) return null
         if (!LocalLlmNative.isAvailable()) throw IllegalStateException("Нативный движок llama.cpp не найден в APK.")
-        return sanitizeOutput(runInference(context, buildPrompt(finding, incidentSummary, metrics))).ifBlank { null }
+        return sanitizeOutput(runInference(context, buildPrompt(finding, incidentSummary, metrics))).takeIf { it.isNotBlank() }
     }
 
     suspend fun chat(context: Context, userMessage: String, telemetry: DeviceTelemetrySnapshot, hostStatus: String, tunnelStatus: String): String {
