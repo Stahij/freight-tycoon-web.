@@ -33,11 +33,11 @@ test('dispatch reserves resources, sets ETA and charges fuel', async () => {
 
   assert.equal(result.id, 'trip-1');
   const claim = pool.calls.find(c => c.sql.includes('SELECT c.*,r.distance_km'));
-  assert.match(claim.sql, /WHERE c\\.id=\\$1 AND c\\.status='available' FOR UPDATE OF c/);
+  assert.ok(claim.sql.includes("WHERE c.id=$1 AND c.status='available' FOR UPDATE OF c"));
   const vehicleLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM vehicles'));
   const driverLock = pool.calls.find(c => c.sql.startsWith('SELECT * FROM employees'));
-  assert.match(vehicleLock.sql, /company_id=\\$2 FOR UPDATE/);
-  assert.match(driverLock.sql, /company_id=\\$2 AND role='driver' FOR UPDATE/);
+  assert.ok(vehicleLock.sql.includes('company_id=$2 FOR UPDATE'));
+  assert.ok(driverLock.sql.includes("company_id=$2 AND role='driver' FOR UPDATE"));
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE contracts SET status='in_transit'")));
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE vehicles SET status='in_trip'")));
   assert.ok(pool.calls.some(c => c.sql.startsWith("UPDATE employees SET status='working'")));
