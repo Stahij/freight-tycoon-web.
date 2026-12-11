@@ -11,7 +11,7 @@ JOIN cities a ON a.code=v.a JOIN cities b ON b.code=v.b
 ON CONFLICT (origin_city_id,destination_city_id) DO NOTHING;
 
 INSERT INTO contracts (origin_city_id,destination_city_id,cargo_type,cargo_weight_kg,reward_minor,deadline_at,status)
-SELECT a.id,b.id,v.cargo,v.tons*1000,v.reward*100,now()+(v.deadline||' hours')::interval,'available'
+SELECT a.id,b.id,v.cargo,v.tons*1000,v.reward*100,now()+(v.deadline::text || ' hours')::interval,'available'
 FROM (VALUES
  ('KST','AST','Зерно / мука',20,14800,14),('KST','MOW','Металлопрокат',24,34500,36),
  ('BER','ROT','Электроника',18,19200,12),('SHA','ALA','Контейнеры TIR',32,78000,72)
